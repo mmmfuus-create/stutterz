@@ -108,7 +108,7 @@
         end,
         speed: clamp(numberOr(region.speed, numberOr(settings.speed, 1)), 0.25, 4),
         slice: clamp(numberOr(region.slice, numberOr(settings.sliceSeconds ?? settings.slice, 0.12)), 0.005, duration),
-        repeats: clamp(Math.floor(numberOr(region.repeats, numberOr(settings.repeats, 1))), 1, 8),
+        repeats: clamp(Math.floor(numberOr(region.repeats, numberOr(settings.repeats, 1))), 1, 16),
         mode,
       };
     }).sort((first, second) => first.start - second.start);

@@ -975,6 +975,21 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1.5;
 }
 
+.region-fields-effect {
+  grid-template-columns: 1fr 1fr;
+}
+
+.region-note {
+  margin: 10px 0 0;
+  color: var(--subtle);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.compact-controls.direction-only {
+  grid-template-columns: 1fr;
+}
+
 .compact-controls {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1208,6 +1223,76 @@ input[type="range"]::-moz-range-thumb {
     flex: 1;
   }
 }
+
+@media (pointer: coarse), (max-width: 760px) {
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  .button,
+  .scope-button,
+  .mode-button,
+  .transport-button,
+  .add-region-button,
+  .export-format-button {
+    min-height: 48px;
+  }
+
+  .transport-button {
+    width: 48px;
+  }
+
+  .transport-button-play {
+    min-width: 120px;
+  }
+
+  .region-row {
+    padding: 14px;
+  }
+
+  .region-list {
+    gap: 12px;
+  }
+
+  .region-fields {
+    gap: 10px;
+  }
+
+  .region-fields input,
+  .region-fields select,
+  .input-with-label input,
+  .select-wrap select {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .region-remove {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+
+  .region-select {
+    min-height: 44px;
+  }
+
+  input[type="range"] {
+    height: 8px;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+    border-width: 4px;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-width: 4px;
+  }
+}
 </style>
   </head>
   <body>
@@ -1339,9 +1424,10 @@ input[type="range"]::-moz-range-thumb {
               </div>
               <div class="region-list" id="region-list"></div>
               <p class="region-empty" id="region-empty">Добавь хотя бы один таймкод</p>
+              <p class="region-note">В каждом таймкоде своя длительность куска и число повторов.</p>
             </div>
 
-            <div class="control-group">
+            <div class="control-group" id="slice-control">
               <div class="control-label-row">
                 <label for="slice-range">Длина куска</label>
                 <output id="slice-value" for="slice-range">120 ms</output>
@@ -1350,11 +1436,12 @@ input[type="range"]::-moz-range-thumb {
               <div class="range-limits"><span>20 ms</span><span>1000 ms</span></div>
             </div>
 
-            <div class="control-group compact-controls">
-              <div>
+            <div class="control-group compact-controls" id="compact-controls">
+              <div id="repeats-control">
                 <label class="control-label" for="repeats-range">Повторов</label>
-                <input id="repeats-range" type="range" min="1" max="8" step="1" value="3" />
+                <input id="repeats-range" type="range" min="2" max="16" step="1" value="3" />
                 <output id="repeats-value" for="repeats-range">3×</output>
+                <div class="range-limits"><span>2×</span><span>16×</span></div>
               </div>
               <div>
                 <label class="control-label" for="mode-select">Направление</label>
@@ -1509,7 +1596,7 @@ input[type="range"]::-moz-range-thumb {
         end,
         speed: clamp(numberOr(region.speed, numberOr(settings.speed, 1)), 0.25, 4),
         slice: clamp(numberOr(region.slice, numberOr(settings.sliceSeconds ?? settings.slice, 0.12)), 0.005, duration),
-        repeats: clamp(Math.floor(numberOr(region.repeats, numberOr(settings.repeats, 1))), 1, 8),
+        repeats: clamp(Math.floor(numberOr(region.repeats, numberOr(settings.repeats, 1))), 1, 16),
         mode,
       };
     }).sort((first, second) => first.start - second.start);
@@ -1699,6 +1786,9 @@ input[type="range"]::-moz-range-thumb {
     allSettings: byId("all-settings"),
     customSettings: byId("custom-settings"),
     allSpeed: byId("all-speed"),
+    sliceControl: byId("slice-control"),
+    repeatsControl: byId("repeats-control"),
+    compactControls: byId("compact-controls"),
     regionList: byId("region-list"),
     regionEmpty: byId("region-empty"),
     addRegion: byId("add-region"),
@@ -1826,6 +1916,9 @@ input[type="range"]::-moz-range-thumb {
     ui.scopeCustom.setAttribute("aria-pressed", String(!all));
     ui.allSettings.hidden = !all;
     ui.customSettings.hidden = all;
+    ui.sliceControl.hidden = !all;
+    ui.repeatsControl.hidden = !all;
+    ui.compactControls.classList.toggle("direction-only", !all);
   }
 
   function updateControlOutputs() {
@@ -1864,11 +1957,17 @@ input[type="range"]::-moz-range-thumb {
           <label><span>start, sec</span><input data-field="start" type="number" min="0" step="0.001" inputmode="decimal" /></label>
           <label><span>end, sec</span><input data-field="end" type="number" min="0" step="0.001" inputmode="decimal" /></label>
           <label><span>speed</span><select data-field="speed">${speedOptions(region.speed)}</select></label>
+        </div>
+        <div class="region-fields region-fields-effect">
+          <label><span>куск, ms</span><input data-field="slice" type="number" min="20" max="1000" step="10" inputmode="numeric" /></label>
+          <label><span>повторов</span><input data-field="repeats" type="number" min="2" max="16" step="1" inputmode="numeric" /></label>
         </div>`;
       row.querySelector("[data-field='start']").value = region.start.toFixed(3);
       row.querySelector("[data-field='end']").value = region.end.toFixed(3);
       row.querySelector("[data-field='start']").max = duration.toFixed(3);
       row.querySelector("[data-field='end']").max = duration.toFixed(3);
+      row.querySelector("[data-field='slice']").value = region.slice ?? ui.sliceRange.value;
+      row.querySelector("[data-field='repeats']").value = region.repeats ?? ui.repeatsRange.value;
       ui.regionList.appendChild(row);
     });
     ui.regionEmpty.hidden = state.regions.length > 0;
@@ -1886,7 +1985,14 @@ input[type="range"]::-moz-range-thumb {
   }
 
   function makeRegion(start, end, speed = 1) {
-    const region = { id: state.nextRegionId, start, end, speed };
+    const region = {
+      id: state.nextRegionId,
+      start,
+      end,
+      speed,
+      slice: Number(ui.sliceRange.value),
+      repeats: Number(ui.repeatsRange.value),
+    };
     state.nextRegionId += 1;
     return region;
   }
@@ -1980,11 +2086,22 @@ input[type="range"]::-moz-range-thumb {
       return [{ start: 0, end: durationOf(state.original), speed: Number(ui.allSpeed.value) }];
     }
     if (state.regions.length === 0) throw new Error("Добавь хотя бы один таймкод");
-    return state.regions.map((region) => ({
+    const regions = state.regions.map((region) => ({
       start: Number(region.start),
       end: Number(region.end),
       speed: Number(region.speed),
+      slice: Number(region.slice) / 1000,
+      repeats: Number(region.repeats),
     }));
+    for (const region of regions) {
+      if (!Number.isFinite(region.slice) || region.slice < 0.02 || region.slice > 1) {
+        throw new Error("Длительность куска должна быть от 20 до 1000 ms");
+      }
+      if (!Number.isInteger(region.repeats) || region.repeats < 2 || region.repeats > 16) {
+        throw new Error("Количество повторов должно быть от 2 до 16");
+      }
+    }
+    return regions;
   }
 
   function ensureContext() {

@@ -26,6 +26,9 @@
     allSettings: byId("all-settings"),
     customSettings: byId("custom-settings"),
     allSpeed: byId("all-speed"),
+    sliceControl: byId("slice-control"),
+    repeatsControl: byId("repeats-control"),
+    compactControls: byId("compact-controls"),
     regionList: byId("region-list"),
     regionEmpty: byId("region-empty"),
     addRegion: byId("add-region"),
@@ -153,6 +156,9 @@
     ui.scopeCustom.setAttribute("aria-pressed", String(!all));
     ui.allSettings.hidden = !all;
     ui.customSettings.hidden = all;
+    ui.sliceControl.hidden = !all;
+    ui.repeatsControl.hidden = !all;
+    ui.compactControls.classList.toggle("direction-only", !all);
   }
 
   function updateControlOutputs() {
@@ -191,11 +197,17 @@
           <label><span>start, sec</span><input data-field="start" type="number" min="0" step="0.001" inputmode="decimal" /></label>
           <label><span>end, sec</span><input data-field="end" type="number" min="0" step="0.001" inputmode="decimal" /></label>
           <label><span>speed</span><select data-field="speed">${speedOptions(region.speed)}</select></label>
+        </div>
+        <div class="region-fields region-fields-effect">
+          <label><span>куск, ms</span><input data-field="slice" type="number" min="20" max="1000" step="10" inputmode="numeric" /></label>
+          <label><span>повторов</span><input data-field="repeats" type="number" min="2" max="16" step="1" inputmode="numeric" /></label>
         </div>`;
       row.querySelector("[data-field='start']").value = region.start.toFixed(3);
       row.querySelector("[data-field='end']").value = region.end.toFixed(3);
       row.querySelector("[data-field='start']").max = duration.toFixed(3);
       row.querySelector("[data-field='end']").max = duration.toFixed(3);
+      row.querySelector("[data-field='slice']").value = region.slice ?? ui.sliceRange.value;
+      row.querySelector("[data-field='repeats']").value = region.repeats ?? ui.repeatsRange.value;
       ui.regionList.appendChild(row);
     });
     ui.regionEmpty.hidden = state.regions.length > 0;
@@ -213,7 +225,14 @@
   }
 
   function makeRegion(start, end, speed = 1) {
-    const region = { id: state.nextRegionId, start, end, speed };
+    const region = {
+      id: state.nextRegionId,
+      start,
+      end,
+      speed,
+      slice: Number(ui.sliceRange.value),
+      repeats: Number(ui.repeatsRange.value),
+    };
     state.nextRegionId += 1;
     return region;
   }
@@ -307,11 +326,22 @@
       return [{ start: 0, end: durationOf(state.original), speed: Number(ui.allSpeed.value) }];
     }
     if (state.regions.length === 0) throw new Error("Добавь хотя бы один таймкод");
-    return state.regions.map((region) => ({
+    const regions = state.regions.map((region) => ({
       start: Number(region.start),
       end: Number(region.end),
       speed: Number(region.speed),
+      slice: Number(region.slice) / 1000,
+      repeats: Number(region.repeats),
     }));
+    for (const region of regions) {
+      if (!Number.isFinite(region.slice) || region.slice < 0.02 || region.slice > 1) {
+        throw new Error("Длительность куска должна быть от 20 до 1000 ms");
+      }
+      if (!Number.isInteger(region.repeats) || region.repeats < 2 || region.repeats > 16) {
+        throw new Error("Количество повторов должно быть от 2 до 16");
+      }
+    }
+    return regions;
   }
 
   function ensureContext() {

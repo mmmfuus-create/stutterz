@@ -967,6 +967,21 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1.5;
 }
 
+.region-fields-effect {
+  grid-template-columns: 1fr 1fr;
+}
+
+.region-note {
+  margin: 10px 0 0;
+  color: var(--subtle);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.compact-controls.direction-only {
+  grid-template-columns: 1fr;
+}
+
 .compact-controls {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1198,5 +1213,75 @@ input[type="range"]::-moz-range-thumb {
   .export-format-button {
     min-width: 0;
     flex: 1;
+  }
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  .button,
+  .scope-button,
+  .mode-button,
+  .transport-button,
+  .add-region-button,
+  .export-format-button {
+    min-height: 48px;
+  }
+
+  .transport-button {
+    width: 48px;
+  }
+
+  .transport-button-play {
+    min-width: 120px;
+  }
+
+  .region-row {
+    padding: 14px;
+  }
+
+  .region-list {
+    gap: 12px;
+  }
+
+  .region-fields {
+    gap: 10px;
+  }
+
+  .region-fields input,
+  .region-fields select,
+  .input-with-label input,
+  .select-wrap select {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .region-remove {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+
+  .region-select {
+    min-height: 44px;
+  }
+
+  input[type="range"] {
+    height: 8px;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+    border-width: 4px;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-width: 4px;
   }
 }

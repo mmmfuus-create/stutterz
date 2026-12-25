@@ -74,6 +74,17 @@ test("processes multiple timecodes independently", () => {
   assert.deepEqual(values(result), [0, 1, 2, 3, 2, 3, 4, 5, 6, 7, 8, 9]);
 });
 
+test("supports per-region chunk duration and 16 repeats", () => {
+  const input = makeAudio([0, 1, 2, 3]);
+  const result = engine.applyStutter(input, {
+    regions: [{ start: 0, end: 0.4, speed: 1, slice: 0.1, repeats: 16 }],
+  });
+  const output = values(result);
+  assert.equal(output.length, 64);
+  assert.deepEqual(output.slice(0, 16), Array(16).fill(0));
+  assert.deepEqual(output.slice(16, 32), Array(16).fill(1));
+});
+
 test("rejects overlapping timecodes", () => {
   const input = makeAudio([0, 1, 2, 3, 4]);
   assert.throws(() => engine.applyStutter(input, {

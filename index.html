@@ -137,9 +137,10 @@
               </div>
               <div class="region-list" id="region-list"></div>
               <p class="region-empty" id="region-empty">Добавь хотя бы один таймкод</p>
+              <p class="region-note">В каждом таймкоде своя длительность куска и число повторов.</p>
             </div>
 
-            <div class="control-group">
+            <div class="control-group" id="slice-control">
               <div class="control-label-row">
                 <label for="slice-range">Длина куска</label>
                 <output id="slice-value" for="slice-range">120 ms</output>
@@ -148,11 +149,12 @@
               <div class="range-limits"><span>20 ms</span><span>1000 ms</span></div>
             </div>
 
-            <div class="control-group compact-controls">
-              <div>
+            <div class="control-group compact-controls" id="compact-controls">
+              <div id="repeats-control">
                 <label class="control-label" for="repeats-range">Повторов</label>
-                <input id="repeats-range" type="range" min="1" max="8" step="1" value="3" />
+                <input id="repeats-range" type="range" min="2" max="16" step="1" value="3" />
                 <output id="repeats-value" for="repeats-range">3×</output>
+                <div class="range-limits"><span>2×</span><span>16×</span></div>
               </div>
               <div>
                 <label class="control-label" for="mode-select">Направление</label>
