@@ -24,8 +24,8 @@ async function run() {
   assert.equal(String.fromCharCode(...customizedOgg.slice(0, 4)), "OggS");
 
   const monoSource = { sampleRate: 44100, channels: [Float32Array.from([0, 0.2, -0.2, 0.1])] };
-  const stereoMp3 = new Uint8Array(await encoders.encodeMp3(monoSource, { bitDepth: 32, channels: "stereo", bitrate: 64 }));
-  const monoOgg = new Uint8Array(await encoders.encodeOgg(monoSource, { bitDepth: 24, channels: "mono", bitrate: 320 }));
+  const stereoMp3 = new Uint8Array(await encoders.encodeMp3(monoSource, { bitDepth: 4, channels: "stereo", bitrate: 64 }));
+  const monoOgg = new Uint8Array(await encoders.encodeOgg(monoSource, { bitDepth: 8, channels: "mono", bitrate: 320 }));
   assert.ok(stereoMp3.length > 100);
   assert.ok(monoOgg.length > 100);
   assert.equal(String.fromCharCode(...monoOgg.slice(0, 4)), "OggS");

@@ -31,12 +31,16 @@ function convertChannels(audio, mode) {
 function quantize(audio, bitDepth) {
   const depth = Number(bitDepth) || 32;
   if (depth === 32) return audio;
-  const bits = depth === 24 ? 24 : 16;
-  const scale = 2 ** (bits - 1);
+  const bits = [4, 8, 16, 24].includes(depth) ? depth : 16;
+  const negativeScale = 2 ** (bits - 1);
+  const positiveScale = negativeScale - 1;
   const channels = audio.channels.map((channel) => {
     const output = new Float32Array(channel.length);
     for (let index = 0; index < channel.length; index += 1) {
-      output[index] = Math.round(clamp(channel[index], -1, 1) * scale) / scale;
+      const sample = clamp(channel[index], -1, 1);
+      const scaled = sample < 0 ? sample * negativeScale : sample * positiveScale;
+      const quantized = Math.round(scaled);
+      output[index] = quantized < 0 ? quantized / negativeScale : quantized / positiveScale;
     }
     return output;
   });
