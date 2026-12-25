@@ -4,7 +4,7 @@
 
 ## Возможности
 
-- загрузка audio-файлов через Web Audio API;
+- импорт WAV, MP3 и OGG через Web Audio API;
 - синтез демо без внешних файлов;
 - режим «весь файл» с одной скоростью;
 - режим «таймкоды» со списком диапазонов, не менее одного;
@@ -16,9 +16,11 @@
 
 Файлы не отправляются на сервер. MP3 и OGG кодируются локальными JavaScript/WASM-encoder’ами, без внешнего API. Кодирование может занять несколько секунд для длинных треков.
 
-## Запуск
+## Готовый HTML-файл
 
-Скомпилированный `audio-encoders.bundle.js` уже находится в репозитории, поэтому достаточно запустить статический сервер из корня:
+`stutterz.html` — самодостаточная версия со встроенными стилями, audio engine и encoder’ами. Её можно скачать из pull request и открыть в браузере двойным кликом; локальный сервер не нужен.
+
+## Запуск версии с исходниками
 
 ```bash
 python3 -m http.server 8080
@@ -26,11 +28,12 @@ python3 -m http.server 8080
 
 Открой `http://localhost:8080`.
 
-## Разработка encoder’ов
+## Сборка
 
 ```bash
 npm install
 npm run build:encoders
+npm run build:standalone
 ```
 
 ## Проверка
@@ -39,6 +42,7 @@ npm run build:encoders
 node --check audio-engine.js
 node --check app.js
 node --check encoder-entry.js
+node --check scripts/build-standalone.js
 npm test
 ```
 

@@ -39,7 +39,7 @@
           <aside class="panel source-panel" aria-labelledby="source-title">
             <div class="panel-kicker"><span>01</span> ИСТОЧНИК</div>
             <h2 id="source-title">Возьми звук</h2>
-            <p class="panel-description">MP3, WAV, OGG или M4A. Файл не покидает устройство.</p>
+            <p class="panel-description">WAV, MP3 или OGG. Файл не покидает устройство.</p>
             <div class="source-actions">
               <button class="button button-primary" id="upload-button" type="button">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v4h14v-4" /></svg>
@@ -50,7 +50,7 @@
                 Сгенерировать демо
               </button>
             </div>
-            <input id="file-input" type="file" accept="audio/*" hidden />
+            <input id="file-input" type="file" accept=".wav,.mp3,.ogg,audio/wav,audio/mpeg,audio/ogg" hidden />
             <div class="file-card">
               <div class="file-card-top">
                 <span class="file-icon" aria-hidden="true">♫</span>
