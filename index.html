@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0d12" />
+    <meta name="description" content="Stutterz — браузерный редактор аудио с глючным эффектом зацикливания фрагментов." />
+    <title>stutterz — audio glitch lab</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Stutterz home">
+          <span class="brand-mark" aria-hidden="true">✳</span>
+          <span>stutterz<span class="brand-accent">.</span></span>
+        </a>
+        <div class="topbar-meta">
+          <span class="status-indicator"><span class="status-dot"></span>audio workspace</span>
+          <span class="local-badge">100% local</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <p class="eyebrow">BROWSER-BASED AUDIO TOY / 001</p>
+            <h1 id="hero-title">Сделай аудио<br /><em>немного сломанным.</em></h1>
+            <p class="hero-description">Загрузи трек или собери собственное демо. Нарежь звук на фрагменты, зацикли их и экспортируй готовый glitch.</p>
+          </div>
+          <div class="hero-aside" aria-label="Обработка происходит локально">
+            <span class="hero-aside-index">01—03</span>
+            <p>Никаких загрузок на сервер.<br />Твой звук остаётся в браузере.</p>
+            <span class="hero-line" aria-hidden="true"></span>
+          </div>
+        </section>
+
+        <div class="workspace">
+          <aside class="panel source-panel" aria-labelledby="source-title">
+            <div class="panel-kicker"><span>01</span> ИСТОЧНИК</div>
+            <h2 id="source-title">Возьми звук</h2>
+            <p class="panel-description">MP3, WAV, OGG или M4A. Файл не покидает устройство.</p>
+            <div class="source-actions">
+              <button class="button button-primary" id="upload-button" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v4h14v-4" /></svg>
+                Загрузить файл
+              </button>
+              <button class="button button-secondary" id="demo-button" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" /><circle cx="12" cy="12" r="3" /></svg>
+                Сгенерировать демо
+              </button>
+            </div>
+            <input id="file-input" type="file" accept="audio/*" hidden />
+            <div class="file-card">
+              <div class="file-card-top">
+                <span class="file-icon" aria-hidden="true">♫</span>
+                <span class="file-kind" id="source-kind">DEMO</span>
+              </div>
+              <strong id="source-name">Инициализация...</strong>
+              <span id="source-meta">Готовим демо-трек</span>
+            </div>
+            <div class="source-footnote">
+              <span class="footnote-cross" aria-hidden="true">+</span>
+              <p>Демо синтезируется в браузере.<br />Можно заменить своим треком.</p>
+            </div>
+          </aside>
+
+          <section class="panel editor-panel" aria-labelledby="editor-title">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker"><span>02</span> РЕДАКТОР</div>
+                <h2 id="editor-title">Waveform</h2>
+              </div>
+              <div class="mode-switch" aria-label="Версия audio">
+                <button class="mode-button is-active" id="original-mode" type="button" aria-pressed="true">Оригинал</button>
+                <button class="mode-button" id="processed-mode" type="button" aria-pressed="false" disabled>Эффект</button>
+              </div>
+            </div>
+
+            <div class="waveform-wrap">
+              <canvas id="waveform" aria-label="Волновая форма аудио. Перетащите, чтобы выделить фрагмент."></canvas>
+              <div class="waveform-corner waveform-corner-top" aria-hidden="true"></div>
+              <div class="waveform-corner waveform-corner-bottom" aria-hidden="true"></div>
+            </div>
+            <div class="timeline-labels">
+              <span id="current-time">00:00.000</span>
+              <span class="timeline-hint">перетащи по волне, чтобы выделить фрагмент</span>
+              <span id="duration">00:00.000</span>
+            </div>
+
+            <div class="transport">
+              <button class="transport-button transport-button-secondary" id="rewind-button" type="button" aria-label="В начало">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 6l-9 6 9 6V6z" /></svg>
+              </button>
+              <button class="transport-button transport-button-play" id="play-button" type="button" aria-label="Воспроизвести">
+                <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7V5z" /></svg>
+                <span id="play-label">Play</span>
+              </button>
+              <button class="transport-button transport-button-secondary" id="stop-button" type="button" aria-label="Остановить">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1" /></svg>
+              </button>
+              <span class="transport-status" id="transport-status">READY</span>
+            </div>
+          </section>
+
+          <aside class="panel controls-panel" aria-labelledby="controls-title">
+            <div class="panel-kicker"><span>03</span> ЭФФЕКТ</div>
+            <h2 id="controls-title">Stutter lab</h2>
+            <p class="panel-description">Настрой повторяющиеся фрагменты исходного аудио.</p>
+
+            <div class="control-group region-control">
+              <div class="control-label-row">
+                <label for="region-start">Область в исходнике</label>
+                <span>seconds</span>
+              </div>
+              <div class="region-inputs">
+                <label class="input-with-label" for="region-start"><span>start</span><input id="region-start" type="number" min="0" step="0.01" value="0" /></label>
+                <span class="region-arrow" aria-hidden="true">→</span>
+                <label class="input-with-label" for="region-end"><span>end</span><input id="region-end" type="number" min="0" step="0.01" value="8" /></label>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <label for="slice-range">Длина фрагмента</label>
+                <output id="slice-value" for="slice-range">120 ms</output>
+              </div>
+              <input id="slice-range" type="range" min="20" max="1000" step="10" value="120" />
+              <div class="range-limits"><span>20 ms</span><span>1000 ms</span></div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <label for="repeats-range">Повторов</label>
+                <output id="repeats-value" for="repeats-range">3×</output>
+              </div>
+              <input id="repeats-range" type="range" min="1" max="8" step="1" value="3" />
+              <div class="range-limits"><span>1×</span><span>8×</span></div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="mode-select">Направление</label>
+              <div class="select-wrap">
+                <select id="mode-select">
+                  <option value="forward">Вперёд</option>
+                  <option value="reverse">Реверс</option>
+                  <option value="alternate">Чередование</option>
+                </select>
+                <span aria-hidden="true">⌄</span>
+              </div>
+            </div>
+
+            <div class="preset-row" aria-label="Пресеты эффекта">
+              <button class="preset-button is-active" type="button" data-preset="classic">Классика</button>
+              <button class="preset-button" type="button" data-preset="chopped">Рваный</button>
+              <button class="preset-button" type="button" data-preset="reverse">Reverse</button>
+            </div>
+
+            <div class="effect-actions">
+              <button class="button button-accent" id="apply-effect" type="button">Применить эффект <span aria-hidden="true">↗</span></button>
+              <button class="text-button" id="reset-effect" type="button">Сбросить эффект</button>
+            </div>
+          </aside>
+        </div>
+
+        <section class="panel export-panel" aria-label="Экспорт аудио">
+          <div class="export-copy">
+            <span class="export-icon" aria-hidden="true">↓</span>
+            <div>
+              <strong>Готово к экспорту</strong>
+              <span id="export-status">Выбран исходный audio</span>
+            </div>
+          </div>
+          <button class="button button-export" id="download-button" type="button">Скачать WAV <span aria-hidden="true">↓</span></button>
+        </section>
+
+        <div class="app-status" id="app-status" role="status" aria-live="polite">Локальная аудио-лаборатория готова</div>
+      </main>
+
+      <footer class="footer">
+        <span>stutterz / experimental audio instrument</span>
+        <span>NO UPLOADS. NO TRACKING. JUST GLITCH.</span>
+      </footer>
+    </div>
+    <script src="audio-engine.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
