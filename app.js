@@ -40,6 +40,12 @@
     applyEffect: byId("apply-effect"),
     resetEffect: byId("reset-effect"),
     exportStatus: byId("export-status"),
+    mp3BitDepth: byId("mp3-bit-depth"),
+    mp3Channels: byId("mp3-channels"),
+    mp3Bitrate: byId("mp3-bitrate"),
+    oggBitDepth: byId("ogg-bit-depth"),
+    oggChannels: byId("ogg-channels"),
+    oggQuality: byId("ogg-quality"),
     exportButtons: Array.from(document.querySelectorAll("[data-export-format]")),
   };
 
@@ -600,6 +606,21 @@
     setStatus("Эффект сброшен, исходник восстановлен");
   }
 
+  function exportSettings(format) {
+    if (format === "mp3") {
+      return {
+        bitDepth: Number(ui.mp3BitDepth.value),
+        channels: ui.mp3Channels.value,
+        bitrate: Number(ui.mp3Bitrate.value),
+      };
+    }
+    return {
+      bitDepth: Number(ui.oggBitDepth.value),
+      channels: ui.oggChannels.value,
+      bitrate: Number(ui.oggQuality.value),
+    };
+  }
+
   async function exportAudio(format) {
     const audio = activeAudio();
     if (!audio || state.exporting) return;
@@ -615,7 +636,8 @@
       } else {
         const encoders = window.StutterEncoders;
         if (!encoders) throw new Error("Encoder не загрузился");
-        data = format === "mp3" ? await encoders.encodeMp3(audio) : await encoders.encodeOgg(audio);
+        const settings = exportSettings(format);
+        data = format === "mp3" ? await encoders.encodeMp3(audio, settings) : await encoders.encodeOgg(audio, settings);
         mime = format === "mp3" ? "audio/mpeg" : "audio/ogg";
       }
       const blob = new Blob([data], { type: mime });

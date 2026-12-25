@@ -189,6 +189,21 @@
             <button class="button export-format-button" type="button" data-export-format="mp3">MP3 <span aria-hidden="true">↓</span></button>
             <button class="button export-format-button" type="button" data-export-format="ogg">OGG <span aria-hidden="true">↓</span></button>
           </div>
+          <div class="export-settings">
+            <fieldset class="export-format-settings">
+              <legend>MP3</legend>
+              <label for="mp3-bit-depth"><span>Битность PCM</span><select id="mp3-bit-depth"><option value="16" selected>16 bit</option><option value="24">24 bit</option><option value="32">32 bit</option></select></label>
+              <label for="mp3-channels"><span>Каналы</span><select id="mp3-channels"><option value="stereo" selected>Stereo</option><option value="mono">Mono</option></select></label>
+              <label for="mp3-bitrate"><span>Битрейт</span><select id="mp3-bitrate"><option value="64">64 kbps</option><option value="96">96 kbps</option><option value="128" selected>128 kbps</option><option value="160">160 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label>
+            </fieldset>
+            <fieldset class="export-format-settings">
+              <legend>OGG</legend>
+              <label for="ogg-bit-depth"><span>Битность PCM</span><select id="ogg-bit-depth"><option value="16">16 bit</option><option value="24">24 bit</option><option value="32" selected>32 bit</option></select></label>
+              <label for="ogg-channels"><span>Каналы</span><select id="ogg-channels"><option value="stereo" selected>Stereo</option><option value="mono">Mono</option></select></label>
+              <label for="ogg-quality"><span>Качество / битрейт</span><select id="ogg-quality"><option value="64">64 kbps · низкое</option><option value="96">96 kbps</option><option value="128" selected>128 kbps · среднее</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps · высокое</option></select></label>
+            </fieldset>
+          </div>
+          <p class="export-note">Для MP3/OGG битность — квантование PCM перед кодированием. OGG использует VBR, поэтому битрейт приблизительный.</p>
         </section>
 
         <div class="app-status" id="app-status" role="status" aria-live="polite">Локальная аудио-лаборатория готова</div>

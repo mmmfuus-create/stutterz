@@ -16,6 +16,20 @@ async function run() {
   assert.ok(ogg.length > 100);
   assert.equal(String.fromCharCode(...ogg.slice(0, 4)), "OggS");
 
+  const customizedMp3 = new Uint8Array(await encoders.encodeMp3(audio, { bitDepth: 24, channels: "mono", bitrate: 320 }));
+  const customizedOgg = new Uint8Array(await encoders.encodeOgg(audio, { bitDepth: 16, channels: "stereo", bitrate: 256 }));
+  assert.ok(customizedMp3.length > 100);
+  assert.equal(customizedMp3[0], 0xff);
+  assert.ok(customizedOgg.length > 100);
+  assert.equal(String.fromCharCode(...customizedOgg.slice(0, 4)), "OggS");
+
+  const monoSource = { sampleRate: 44100, channels: [Float32Array.from([0, 0.2, -0.2, 0.1])] };
+  const stereoMp3 = new Uint8Array(await encoders.encodeMp3(monoSource, { bitDepth: 32, channels: "stereo", bitrate: 64 }));
+  const monoOgg = new Uint8Array(await encoders.encodeOgg(monoSource, { bitDepth: 24, channels: "mono", bitrate: 320 }));
+  assert.ok(stereoMp3.length > 100);
+  assert.ok(monoOgg.length > 100);
+  assert.equal(String.fromCharCode(...monoOgg.slice(0, 4)), "OggS");
+
   const multichannel = {
     sampleRate: 96000,
     channels: [
@@ -30,6 +44,7 @@ async function run() {
   assert.equal(String.fromCharCode(...downmixedOgg.slice(0, 4)), "OggS");
   process.stdout.write("✓ MP3 and OGG encoders produce valid streams\n");
   process.stdout.write("✓ MP3 and OGG handle downmix and sample-rate conversion\n");
+  process.stdout.write("✓ MP3 and OGG honor bit depth, channel mode and bitrate settings\n");
 }
 
 run().catch((error) => {

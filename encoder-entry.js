@@ -4,21 +4,43 @@ import VorbisPackage from "vorbis-encoder-js";
 const VorbisEncoder = VorbisPackage.encoder;
 const mp3SampleRates = new Set([8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000]);
 const vorbisSampleRates = new Set([8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000]);
+const mp3Bitrates = new Set([64, 96, 128, 160, 192, 256, 320]);
+const oggBitrates = new Set([64, 96, 128, 160, 192, 256, 320]);
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function downmix(audio) {
-  if (audio.channels.length <= 2) return audio;
-  const length = audio.channels[0].length;
-  const mono = new Float32Array(length);
-  for (let index = 0; index < length; index += 1) {
-    let sample = 0;
-    for (const channel of audio.channels) sample += channel[index];
-    mono[index] = sample / audio.channels.length;
+function convertChannels(audio, mode) {
+  if (mode === "mono") {
+    const length = audio.channels[0].length;
+    const mono = new Float32Array(length);
+    for (let index = 0; index < length; index += 1) {
+      let sample = 0;
+      for (const channel of audio.channels) sample += channel[index];
+      mono[index] = sample / audio.channels.length;
+    }
+    return { sampleRate: audio.sampleRate, channels: [mono] };
   }
-  return { sampleRate: audio.sampleRate, channels: [mono] };
+  if (audio.channels.length === 1) {
+    return { sampleRate: audio.sampleRate, channels: [audio.channels[0], audio.channels[0]] };
+  }
+  return { sampleRate: audio.sampleRate, channels: [audio.channels[0], audio.channels[1]] };
+}
+
+function quantize(audio, bitDepth) {
+  const depth = Number(bitDepth) || 32;
+  if (depth === 32) return audio;
+  const bits = depth === 24 ? 24 : 16;
+  const scale = 2 ** (bits - 1);
+  const channels = audio.channels.map((channel) => {
+    const output = new Float32Array(channel.length);
+    for (let index = 0; index < channel.length; index += 1) {
+      output[index] = Math.round(clamp(channel[index], -1, 1) * scale) / scale;
+    }
+    return output;
+  });
+  return { sampleRate: audio.sampleRate, channels };
 }
 
 function resample(audio, targetRate) {
@@ -40,9 +62,10 @@ function resample(audio, targetRate) {
   return { sampleRate: targetRate, channels };
 }
 
-function prepareAudio(audio, supportedRates) {
-  const prepared = downmix(audio);
-  return supportedRates.has(prepared.sampleRate) ? prepared : resample(prepared, 44100);
+function prepareAudio(audio, supportedRates, channelMode, bitDepth) {
+  let prepared = convertChannels(audio, channelMode);
+  if (!supportedRates.has(prepared.sampleRate)) prepared = resample(prepared, 44100);
+  return quantize(prepared, bitDepth);
 }
 
 function toInt16(channel) {
@@ -72,10 +95,17 @@ function concatenate(chunks) {
   return output.buffer;
 }
 
-async function encodeMp3(audio) {
-  const prepared = prepareAudio(audio, mp3SampleRates);
+function normalizeBitrate(value, allowed, fallback) {
+  const bitrate = Number(value);
+  return allowed.has(bitrate) ? bitrate : fallback;
+}
+
+async function encodeMp3(audio, options = {}) {
+  const settings = options || {};
+  const bitrate = normalizeBitrate(settings.bitrate, mp3Bitrates, 128);
+  const prepared = prepareAudio(audio, mp3SampleRates, settings.channels, settings.bitDepth ?? 16);
   const channelCount = prepared.channels.length;
-  const encoder = new lamejs.Mp3Encoder(channelCount, prepared.sampleRate, 128);
+  const encoder = new lamejs.Mp3Encoder(channelCount, prepared.sampleRate, bitrate);
   const samples = prepared.channels.map(toInt16);
   const chunks = [];
   const blockSize = 1152;
@@ -102,8 +132,20 @@ async function blobToArrayBuffer(blob) {
   });
 }
 
-async function encodeOgg(audio) {
-  const prepared = prepareAudio(audio, vorbisSampleRates);
+function vorbisQuality(bitrate) {
+  if (bitrate <= 64) return 0;
+  if (bitrate <= 96) return 0.25;
+  if (bitrate <= 128) return 0.5;
+  if (bitrate <= 160) return 0.6;
+  if (bitrate <= 192) return 0.7;
+  if (bitrate <= 256) return 0.85;
+  return 1;
+}
+
+async function encodeOgg(audio, options = {}) {
+  const settings = options || {};
+  const bitrate = normalizeBitrate(settings.bitrate, oggBitrates, 128);
+  const prepared = prepareAudio(audio, vorbisSampleRates, settings.channels, settings.bitDepth ?? 32);
   const audioBuffer = {
     sampleRate: prepared.sampleRate,
     numberOfChannels: prepared.channels.length,
@@ -112,7 +154,7 @@ async function encodeOgg(audio) {
       return prepared.channels[index];
     },
   };
-  const encoder = new VorbisEncoder(prepared.sampleRate, prepared.channels.length, 0.5, {});
+  const encoder = new VorbisEncoder(prepared.sampleRate, prepared.channels.length, vorbisQuality(bitrate), {});
   try {
     encoder.encodeFrom(audioBuffer);
     return await blobToArrayBuffer(encoder.finish("audio/ogg"));
