@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0d12" />
+    <meta name="description" content="Stutterz — браузерный stutter-эффект для всего аудио или нескольких таймкодов." />
+    <title>stutterz — stutter audio lab</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Stutterz home">
+          <span class="brand-mark" aria-hidden="true">✳</span>
+          <span>stutterz<span class="brand-accent">.</span></span>
+        </a>
+        <div class="topbar-meta">
+          <span class="status-indicator"><span class="status-dot"></span>audio workspace</span>
+          <span class="local-badge">100% local</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <p class="eyebrow">STUTTER-ONLY AUDIO TOOL / 001</p>
+            <h1 id="hero-title">Зацикли звук.<br /><em>Точно в нужном месте.</em></h1>
+            <p class="hero-description">Примени эффект ко всему файлу или к нескольким фрагментам по секундам. Для каждого таймкода своя скорость.</p>
+          </div>
+          <div class="hero-aside" aria-label="Обработка происходит локально">
+            <span class="hero-aside-index">WAV / MP3 / OGG</span>
+            <p>Всё происходит в браузере.<br />Твой звук остаётся на устройстве.</p>
+            <span class="hero-line" aria-hidden="true"></span>
+          </div>
+        </section>
+
+        <div class="workspace">
+          <aside class="panel source-panel" aria-labelledby="source-title">
+            <div class="panel-kicker"><span>01</span> ИСТОЧНИК</div>
+            <h2 id="source-title">Возьми звук</h2>
+            <p class="panel-description">WAV, MP3 или OGG. Файл не покидает устройство.</p>
+            <div class="source-actions">
+              <button class="button button-primary" id="upload-button" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v4h14v-4" /></svg>
+                Загрузить файл
+              </button>
+              <button class="button button-secondary" id="demo-button" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" /><circle cx="12" cy="12" r="3" /></svg>
+                Сгенерировать демо
+              </button>
+            </div>
+            <input id="file-input" type="file" accept=".wav,.mp3,.ogg,audio/wav,audio/mpeg,audio/ogg" hidden />
+            <div class="file-card">
+              <div class="file-card-top">
+                <span class="file-icon" aria-hidden="true">♫</span>
+                <span class="file-kind" id="source-kind">DEMO</span>
+              </div>
+              <strong id="source-name">Инициализация...</strong>
+              <span id="source-meta">Готовим демо-трек</span>
+            </div>
+            <div class="source-footnote">
+              <span class="footnote-cross" aria-hidden="true">+</span>
+              <p>Демо синтезируется в браузере.<br />Можно заменить своим треком.</p>
+            </div>
+          </aside>
+
+          <section class="panel editor-panel" aria-labelledby="editor-title">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker"><span>02</span> РЕДАКТОР</div>
+                <h2 id="editor-title">Waveform</h2>
+              </div>
+              <div class="mode-switch" aria-label="Версия audio">
+                <button class="mode-button is-active" id="original-mode" type="button" aria-pressed="true">Оригинал</button>
+                <button class="mode-button" id="processed-mode" type="button" aria-pressed="false" disabled>Эффект</button>
+              </div>
+            </div>
+
+            <div class="waveform-wrap">
+              <canvas id="waveform" aria-label="Волновая форма аудио. На телефоне перетащи палцем, чтобы задать фрагмент."></canvas>
+              <div class="waveform-corner waveform-corner-top" aria-hidden="true"></div>
+              <div class="waveform-corner waveform-corner-bottom" aria-hidden="true"></div>
+            </div>
+            <div class="timeline-labels">
+              <span id="current-time">00:00.000</span>
+              <span class="timeline-hint">перетащи по волне или введи секунды вручную</span>
+              <span id="duration">00:00.000</span>
+            </div>
+
+            <div class="transport">
+              <button class="transport-button transport-button-secondary" id="rewind-button" type="button" aria-label="В начало">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 6l-9 6 9 6V6z" /></svg>
+              </button>
+              <button class="transport-button transport-button-play" id="play-button" type="button" aria-label="Воспроизвести">
+                <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7V5z" /></svg>
+                <span id="play-label">Play</span>
+              </button>
+              <button class="transport-button transport-button-secondary" id="stop-button" type="button" aria-label="Остановить">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1" /></svg>
+              </button>
+              <span class="transport-status" id="transport-status">READY</span>
+            </div>
+          </section>
+
+          <aside class="panel controls-panel" aria-labelledby="controls-title">
+            <div class="panel-kicker"><span>03</span> STUTTER</div>
+            <h2 id="controls-title">Таймкоды</h2>
+            <p class="panel-description">Весь файл или несколько фрагментов. Скорость задаётся отдельно для каждого.</p>
+
+            <div class="scope-switch" aria-label="Область применения эффекта">
+              <button class="scope-button is-active" id="scope-all" type="button" aria-pressed="true">Весь файл</button>
+              <button class="scope-button" id="scope-custom" type="button" aria-pressed="false">Таймкоды</button>
+            </div>
+
+            <div class="scope-settings" id="all-settings">
+              <label class="control-label" for="all-speed">Скорость на всём аудио</label>
+              <div class="select-wrap">
+                <select id="all-speed">
+                  <option value="0.25">0.25×</option>
+                  <option value="0.5">0.5×</option>
+                  <option value="0.75">0.75×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="2">2×</option>
+                  <option value="3">3×</option>
+                  <option value="4">4×</option>
+                </select>
+                <span aria-hidden="true">⌄</span>
+              </div>
+            </div>
+
+            <div class="scope-settings" id="custom-settings" hidden>
+              <div class="region-list-header">
+                <span>Фрагменты</span>
+                <button class="add-region-button" id="add-region" type="button">+ Добавить</button>
+              </div>
+              <div class="region-list" id="region-list"></div>
+              <p class="region-empty" id="region-empty">Добавь хотя бы один таймкод</p>
+              <p class="region-note">В каждом таймкоде своя длительность куска и число повторов.</p>
+            </div>
+
+            <div class="control-group" id="slice-control">
+              <div class="control-label-row">
+                <label for="slice-range">Длина куска</label>
+                <output id="slice-value" for="slice-range">120 ms</output>
+              </div>
+              <input id="slice-range" type="range" min="20" max="1000" step="10" value="120" />
+              <div class="range-limits"><span>20 ms</span><span>1000 ms</span></div>
+            </div>
+
+            <div class="control-group compact-controls" id="compact-controls">
+              <div id="repeats-control">
+                <label class="control-label" for="repeats-range">Повторов</label>
+                <input id="repeats-range" type="range" min="2" max="16" step="1" value="3" />
+                <output id="repeats-value" for="repeats-range">3×</output>
+                <div class="range-limits"><span>2×</span><span>16×</span></div>
+              </div>
+              <div>
+                <label class="control-label" for="mode-select">Направление</label>
+                <div class="select-wrap">
+                  <select id="mode-select">
+                    <option value="forward">Вперёд</option>
+                    <option value="reverse">Реверс</option>
+                    <option value="alternate">Чередование</option>
+                  </select>
+                  <span aria-hidden="true">⌄</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bitcrusher-panel">
+              <div class="bitcrusher-header">
+                <div>
+                  <strong>Bitcrusher</strong>
+                  <span>Квантование + даунсэмплинг</span>
+                </div>
+                <label class="switch-label" for="bitcrusher-enabled"><input id="bitcrusher-enabled" type="checkbox" /><span>Вкл</span></label>
+              </div>
+              <div class="bitcrusher-fields">
+                <label for="bitcrusher-bits"><span>Разрядность</span><select id="bitcrusher-bits"><option value="2">2 bit</option><option value="4">4 bit</option><option value="8" selected>8 bit</option><option value="16">16 bit</option></select></label>
+                <label for="bitcrusher-downsample"><span>Даунсэмплинг</span><select id="bitcrusher-downsample"><option value="1">1×</option><option value="2">2×</option><option value="4" selected>4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option><option value="64">64×</option></select></label>
+              </div>
+              <p class="bitcrusher-note">Можно включить после stutter или применить отдельно.</p>
+            </div>
+
+            <div class="effect-actions">
+              <button class="button button-accent" id="apply-effect" type="button">Применить эффекты <span aria-hidden="true">↗</span></button>
+              <button class="button button-secondary" id="apply-bitcrusher" type="button">Только bitcrusher</button>
+              <button class="text-button" id="reset-effect" type="button">Сбросить эффект</button>
+            </div>
+          </aside>
+        </div>
+
+        <section class="panel export-panel" aria-label="Экспорт аудио">
+          <div class="export-copy">
+            <span class="export-icon" aria-hidden="true">↓</span>
+            <div>
+              <strong>Экспорт результата</strong>
+              <span id="export-status">Выбран исходный audio</span>
+            </div>
+          </div>
+          <div class="export-actions" aria-label="Формат файла">
+            <button class="button export-format-button" type="button" data-export-format="wav">WAV <span aria-hidden="true">↓</span></button>
+            <button class="button export-format-button" type="button" data-export-format="mp3">MP3 <span aria-hidden="true">↓</span></button>
+            <button class="button export-format-button" type="button" data-export-format="ogg">OGG <span aria-hidden="true">↓</span></button>
+          </div>
+          <div class="export-settings">
+            <fieldset class="export-format-settings">
+              <legend>MP3</legend>
+              <label for="mp3-bit-depth"><span>Битность PCM</span><select id="mp3-bit-depth"><option value="4">4 bit</option><option value="8">8 bit</option><option value="16" selected>16 bit</option><option value="24">24 bit</option><option value="32">32 bit</option></select></label>
+              <label for="mp3-channels"><span>Каналы</span><select id="mp3-channels"><option value="stereo" selected>Stereo</option><option value="mono">Mono</option></select></label>
+              <label for="mp3-bitrate"><span>Битрейт</span><select id="mp3-bitrate"><option value="64">64 kbps</option><option value="96">96 kbps</option><option value="128" selected>128 kbps</option><option value="160">160 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label>
+            </fieldset>
+            <fieldset class="export-format-settings">
+              <legend>OGG</legend>
+              <label for="ogg-bit-depth"><span>Битность PCM</span><select id="ogg-bit-depth"><option value="4">4 bit</option><option value="8">8 bit</option><option value="16">16 bit</option><option value="24">24 bit</option><option value="32" selected>32 bit</option></select></label>
+              <label for="ogg-channels"><span>Каналы</span><select id="ogg-channels"><option value="stereo" selected>Stereo</option><option value="mono">Mono</option></select></label>
+              <label for="ogg-quality"><span>Качество / битрейт</span><select id="ogg-quality"><option value="64">64 kbps · низкое</option><option value="96">96 kbps</option><option value="128" selected>128 kbps · среднее</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps · высокое</option></select></label>
+            </fieldset>
+          </div>
+          <p class="export-note">Для MP3/OGG битность — квантование PCM перед кодированием. OGG использует VBR, поэтому битрейт приблизительный.</p>
+        </section>
+
+        <div class="app-status" id="app-status" role="status" aria-live="polite">Локальная аудио-лаборатория готова</div>
+      </main>
+
+      <footer class="footer">
+        <span>stutterz / experimental audio instrument</span>
+        <span>NO UPLOADS. NO TRACKING. JUST GLITCH.</span>
+      </footer>
+    </div>
+    <script src="audio-engine.js"></script>
+    <script src="audio-encoders.bundle.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
