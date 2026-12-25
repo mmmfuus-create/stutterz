@@ -1,0 +1,17 @@
+{
+  "name": "stutterz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser-based stutter audio editor",
+  "scripts": {
+    "build:encoders": "esbuild encoder-entry.js --bundle --minify --format=iife --platform=browser --external:fs --external:path --legal-comments=eof --supported:template-literal=false --outfile=audio-encoders.bundle.js",
+    "test": "node tests/audio-engine.test.js && node tests/encoders.test.js"
+  },
+  "dependencies": {
+    "@breezystack/lamejs": "1.2.7",
+    "vorbis-encoder-js": "1.0.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

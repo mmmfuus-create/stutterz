@@ -12,6 +12,11 @@
     return Math.min(max, Math.max(min, value));
   }
 
+  function numberOr(value, fallback) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : fallback;
+  }
+
   function getDuration(audio) {
     return audio.channels[0].length / audio.sampleRate;
   }
@@ -41,7 +46,7 @@
     const left = new Float32Array(length);
     const right = new Float32Array(length);
     const notes = [110, 130.81, 164.81, 146.83];
-    let noiseState = 0x51f15eED;
+    let noiseState = 0x51f15eed;
 
     function noise() {
       noiseState = (Math.imul(noiseState, 1664525) + 1013904223) >>> 0;
@@ -72,58 +77,122 @@
     return { sampleRate: rate, channels: [left, right] };
   }
 
+  function prepareRegions(audio, settings) {
+    const duration = getDuration(audio);
+    const sourceRegions = Array.isArray(settings.regions)
+      ? settings.regions
+      : [{
+          start: settings.start,
+          end: settings.end,
+          speed: settings.speed,
+          slice: settings.sliceSeconds ?? settings.slice,
+          repeats: settings.repeats,
+          mode: settings.mode,
+        }];
+    if (sourceRegions.length === 0) {
+      throw new Error("Add at least one region");
+    }
+    const regions = sourceRegions.map((source) => {
+      const region = source || {};
+      const start = clamp(numberOr(region.start, 0), 0, duration);
+      const end = clamp(numberOr(region.end, duration), 0, duration);
+      if (end <= start) {
+        throw new Error("The end of a region must be greater than its start");
+      }
+      const mode = region.mode || settings.mode || "forward";
+      if (!["forward", "reverse", "alternate"].includes(mode)) {
+        throw new Error("Unknown stutter mode");
+      }
+      return {
+        start,
+        end,
+        speed: clamp(numberOr(region.speed, numberOr(settings.speed, 1)), 0.25, 4),
+        slice: clamp(numberOr(region.slice, numberOr(settings.sliceSeconds ?? settings.slice, 0.12)), 0.005, duration),
+        repeats: clamp(Math.floor(numberOr(region.repeats, numberOr(settings.repeats, 1))), 1, 8),
+        mode,
+      };
+    }).sort((first, second) => first.start - second.start);
+
+    let previousEnd = 0;
+    return regions.map((region) => {
+      const startSample = Math.floor(region.start * audio.sampleRate);
+      const endSample = Math.min(audio.channels[0].length, Math.ceil(region.end * audio.sampleRate));
+      if (endSample <= startSample || startSample < previousEnd) {
+        throw new Error("Regions must be valid and cannot overlap");
+      }
+      previousEnd = endSample;
+      return { ...region, startSample, endSample };
+    });
+  }
+
+  function resampleChunk(channel, start, end, speed, reverse) {
+    const inputLength = end - start;
+    const outputLength = Math.max(1, Math.round(inputLength / speed));
+    const output = new Float32Array(outputLength);
+    for (let index = 0; index < outputLength; index += 1) {
+      const position = reverse ? inputLength - 1 - index * speed : index * speed;
+      const clamped = clamp(position, 0, inputLength - 1);
+      const lower = Math.floor(clamped);
+      const upper = Math.min(lower + 1, inputLength - 1);
+      const fraction = clamped - lower;
+      output[index] = channel[start + lower] * (1 - fraction) + channel[start + upper] * fraction;
+    }
+    return output;
+  }
+
+  function regionPieces(channel, region, sampleRate) {
+    const pieces = [];
+    const chunkSize = Math.max(1, Math.floor(region.slice * sampleRate));
+    for (let chunkStart = region.startSample; chunkStart < region.endSample; chunkStart += chunkSize) {
+      const chunkEnd = Math.min(chunkStart + chunkSize, region.endSample);
+      const forward = resampleChunk(channel, chunkStart, chunkEnd, region.speed, false);
+      const reverse = region.mode === "forward" ? null : resampleChunk(channel, chunkStart, chunkEnd, region.speed, true);
+      for (let repeat = 0; repeat < region.repeats; repeat += 1) {
+        const useReverse = region.mode === "reverse" || (region.mode === "alternate" && repeat % 2 === 1);
+        pieces.push(useReverse ? reverse : forward);
+      }
+    }
+    return pieces;
+  }
+
   function applyStutter(audio, options) {
     assertAudio(audio);
     const settings = options || {};
-    const duration = getDuration(audio);
-    const start = clamp(Number(settings.start) || 0, 0, duration);
-    const requestedEnd = Number(settings.end);
-    const end = Number.isFinite(requestedEnd) ? clamp(requestedEnd, 0, duration) : duration;
-    if (end <= start) {
-      throw new Error("The end of the region must be greater than its start");
-    }
-    const sliceSeconds = clamp(Number(settings.sliceSeconds ?? settings.slice) || 0.12, 0.005, duration);
-    const repeats = clamp(Math.floor(Number(settings.repeats) || 1), 1, 8);
-    const mode = settings.mode || "forward";
-    if (!["forward", "reverse", "alternate"].includes(mode)) {
-      throw new Error("Unknown stutter mode");
-    }
-
-    const sampleRate = audio.sampleRate;
+    const regions = prepareRegions(audio, settings);
     const inputLength = audio.channels[0].length;
-    const regionStart = Math.floor(start * sampleRate);
-    const regionEnd = Math.min(inputLength, Math.ceil(end * sampleRate));
-    const regionLength = regionEnd - regionStart;
-    if (regionLength < 1) {
-      throw new Error("The selected region is too short");
-    }
-    const chunkSize = Math.max(1, Math.floor(sliceSeconds * sampleRate));
-    const outputLength = inputLength + regionLength * (repeats - 1);
     const outputChannels = audio.channels.map((channel) => {
-      const output = new Float32Array(outputLength);
-      output.set(channel.subarray(0, regionStart), 0);
-      output.set(channel.subarray(regionEnd), regionStart + regionLength * repeats);
+      const pieces = [];
+      let outputLength = 0;
+      let cursor = 0;
+      const append = (piece) => {
+        pieces.push(piece);
+        outputLength += piece.length;
+      };
 
-      for (let chunkStart = regionStart; chunkStart < regionEnd; chunkStart += chunkSize) {
-        const chunkEnd = Math.min(chunkStart + chunkSize, regionEnd);
-        const chunkLength = chunkEnd - chunkStart;
-        const repeatedChunkStart = regionStart + (chunkStart - regionStart) * repeats;
-        for (let repeat = 0; repeat < repeats; repeat += 1) {
-          const destination = repeatedChunkStart + repeat * chunkLength;
-          const reverseChunk = mode === "reverse" || (mode === "alternate" && repeat % 2 === 1);
-          if (reverseChunk) {
-            for (let offset = 0; offset < chunkLength; offset += 1) {
-              output[destination + offset] = channel[chunkEnd - 1 - offset];
-            }
-          } else {
-            output.set(channel.subarray(chunkStart, chunkEnd), destination);
-          }
+      for (const region of regions) {
+        if (region.startSample > cursor) {
+          append(channel.subarray(cursor, region.startSample));
         }
+        for (const piece of regionPieces(channel, region, audio.sampleRate)) {
+          append(piece);
+        }
+        cursor = region.endSample;
+      }
+      if (cursor < inputLength) {
+        append(channel.subarray(cursor));
+      }
+      if (!Number.isSafeInteger(outputLength)) {
+        throw new Error("Processed audio is too large");
+      }
+      const output = new Float32Array(outputLength);
+      let offset = 0;
+      for (const piece of pieces) {
+        output.set(piece, offset);
+        offset += piece.length;
       }
       return output;
     });
-
-    return { sampleRate, channels: outputChannels };
+    return { sampleRate: audio.sampleRate, channels: outputChannels };
   }
 
   function getWaveformPeaks(audio, requestedCount) {

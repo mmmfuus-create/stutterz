@@ -55,6 +55,35 @@ test("encodes a valid 16-bit PCM WAV header", () => {
   assert.equal(wav.byteLength, 52);
 });
 
+test("changes fragment duration with per-region speed", () => {
+  const input = makeAudio([0, 1, 2, 3, 4, 5]);
+  const result = engine.applyStutter(input, {
+    regions: [{ start: 0, end: 0.6, speed: 2, slice: 0.2, repeats: 1 }],
+  });
+  assert.deepEqual(values(result), [0, 2, 4]);
+});
+
+test("processes multiple timecodes independently", () => {
+  const input = makeAudio([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  const result = engine.applyStutter(input, {
+    regions: [
+      { start: 0.2, end: 0.4, speed: 1, slice: 0.2, repeats: 2 },
+      { start: 0.6, end: 0.8, speed: 1, slice: 0.2, repeats: 1 },
+    ],
+  });
+  assert.deepEqual(values(result), [0, 1, 2, 3, 2, 3, 4, 5, 6, 7, 8, 9]);
+});
+
+test("rejects overlapping timecodes", () => {
+  const input = makeAudio([0, 1, 2, 3, 4]);
+  assert.throws(() => engine.applyStutter(input, {
+    regions: [
+      { start: 0, end: 0.3 },
+      { start: 0.2, end: 0.4 },
+    ],
+  }), /overlap/);
+});
+
 test("clones audio without sharing channel memory", () => {
   const input = makeAudio([0, 0.25, -0.25]);
   const clone = engine.cloneAudio(input);

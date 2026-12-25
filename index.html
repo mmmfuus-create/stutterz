@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b0d12" />
-    <meta name="description" content="Stutterz — браузерный редактор аудио с глючным эффектом зацикливания фрагментов." />
-    <title>stutterz — audio glitch lab</title>
+    <meta name="description" content="Stutterz — браузерный stutter-эффект для всего аудио или нескольких таймкодов." />
+    <title>stutterz — stutter audio lab</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -24,13 +24,13 @@
       <main>
         <section class="hero" aria-labelledby="hero-title">
           <div class="hero-copy">
-            <p class="eyebrow">BROWSER-BASED AUDIO TOY / 001</p>
-            <h1 id="hero-title">Сделай аудио<br /><em>немного сломанным.</em></h1>
-            <p class="hero-description">Загрузи трек или собери собственное демо. Нарежь звук на фрагменты, зацикли их и экспортируй готовый glitch.</p>
+            <p class="eyebrow">STUTTER-ONLY AUDIO TOOL / 001</p>
+            <h1 id="hero-title">Зацикли звук.<br /><em>Точно в нужном месте.</em></h1>
+            <p class="hero-description">Примени эффект ко всему файлу или к нескольким фрагментам по секундам. Для каждого таймкода своя скорость.</p>
           </div>
           <div class="hero-aside" aria-label="Обработка происходит локально">
-            <span class="hero-aside-index">01—03</span>
-            <p>Никаких загрузок на сервер.<br />Твой звук остаётся в браузере.</p>
+            <span class="hero-aside-index">WAV / MP3 / OGG</span>
+            <p>Всё происходит в браузере.<br />Твой звук остаётся на устройстве.</p>
             <span class="hero-line" aria-hidden="true"></span>
           </div>
         </section>
@@ -78,13 +78,13 @@
             </div>
 
             <div class="waveform-wrap">
-              <canvas id="waveform" aria-label="Волновая форма аудио. Перетащите, чтобы выделить фрагмент."></canvas>
+              <canvas id="waveform" aria-label="Волновая форма аудио. На телефоне перетащи палцем, чтобы задать фрагмент."></canvas>
               <div class="waveform-corner waveform-corner-top" aria-hidden="true"></div>
               <div class="waveform-corner waveform-corner-bottom" aria-hidden="true"></div>
             </div>
             <div class="timeline-labels">
               <span id="current-time">00:00.000</span>
-              <span class="timeline-hint">перетащи по волне, чтобы выделить фрагмент</span>
+              <span class="timeline-hint">перетащи по волне или введи секунды вручную</span>
               <span id="duration">00:00.000</span>
             </div>
 
@@ -104,60 +104,71 @@
           </section>
 
           <aside class="panel controls-panel" aria-labelledby="controls-title">
-            <div class="panel-kicker"><span>03</span> ЭФФЕКТ</div>
-            <h2 id="controls-title">Stutter lab</h2>
-            <p class="panel-description">Настрой повторяющиеся фрагменты исходного аудио.</p>
+            <div class="panel-kicker"><span>03</span> STUTTER</div>
+            <h2 id="controls-title">Таймкоды</h2>
+            <p class="panel-description">Весь файл или несколько фрагментов. Скорость задаётся отдельно для каждого.</p>
 
-            <div class="control-group region-control">
-              <div class="control-label-row">
-                <label for="region-start">Область в исходнике</label>
-                <span>seconds</span>
+            <div class="scope-switch" aria-label="Область применения эффекта">
+              <button class="scope-button is-active" id="scope-all" type="button" aria-pressed="true">Весь файл</button>
+              <button class="scope-button" id="scope-custom" type="button" aria-pressed="false">Таймкоды</button>
+            </div>
+
+            <div class="scope-settings" id="all-settings">
+              <label class="control-label" for="all-speed">Скорость на всём аудио</label>
+              <div class="select-wrap">
+                <select id="all-speed">
+                  <option value="0.25">0.25×</option>
+                  <option value="0.5">0.5×</option>
+                  <option value="0.75">0.75×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="2">2×</option>
+                  <option value="3">3×</option>
+                  <option value="4">4×</option>
+                </select>
+                <span aria-hidden="true">⌄</span>
               </div>
-              <div class="region-inputs">
-                <label class="input-with-label" for="region-start"><span>start</span><input id="region-start" type="number" min="0" step="0.01" value="0" /></label>
-                <span class="region-arrow" aria-hidden="true">→</span>
-                <label class="input-with-label" for="region-end"><span>end</span><input id="region-end" type="number" min="0" step="0.01" value="8" /></label>
+            </div>
+
+            <div class="scope-settings" id="custom-settings" hidden>
+              <div class="region-list-header">
+                <span>Фрагменты</span>
+                <button class="add-region-button" id="add-region" type="button">+ Добавить</button>
               </div>
+              <div class="region-list" id="region-list"></div>
+              <p class="region-empty" id="region-empty">Добавь хотя бы один таймкод</p>
             </div>
 
             <div class="control-group">
               <div class="control-label-row">
-                <label for="slice-range">Длина фрагмента</label>
+                <label for="slice-range">Длина куска</label>
                 <output id="slice-value" for="slice-range">120 ms</output>
               </div>
               <input id="slice-range" type="range" min="20" max="1000" step="10" value="120" />
               <div class="range-limits"><span>20 ms</span><span>1000 ms</span></div>
             </div>
 
-            <div class="control-group">
-              <div class="control-label-row">
-                <label for="repeats-range">Повторов</label>
+            <div class="control-group compact-controls">
+              <div>
+                <label class="control-label" for="repeats-range">Повторов</label>
+                <input id="repeats-range" type="range" min="1" max="8" step="1" value="3" />
                 <output id="repeats-value" for="repeats-range">3×</output>
               </div>
-              <input id="repeats-range" type="range" min="1" max="8" step="1" value="3" />
-              <div class="range-limits"><span>1×</span><span>8×</span></div>
-            </div>
-
-            <div class="control-group">
-              <label class="control-label" for="mode-select">Направление</label>
-              <div class="select-wrap">
-                <select id="mode-select">
-                  <option value="forward">Вперёд</option>
-                  <option value="reverse">Реверс</option>
-                  <option value="alternate">Чередование</option>
-                </select>
-                <span aria-hidden="true">⌄</span>
+              <div>
+                <label class="control-label" for="mode-select">Направление</label>
+                <div class="select-wrap">
+                  <select id="mode-select">
+                    <option value="forward">Вперёд</option>
+                    <option value="reverse">Реверс</option>
+                    <option value="alternate">Чередование</option>
+                  </select>
+                  <span aria-hidden="true">⌄</span>
+                </div>
               </div>
-            </div>
-
-            <div class="preset-row" aria-label="Пресеты эффекта">
-              <button class="preset-button is-active" type="button" data-preset="classic">Классика</button>
-              <button class="preset-button" type="button" data-preset="chopped">Рваный</button>
-              <button class="preset-button" type="button" data-preset="reverse">Reverse</button>
             </div>
 
             <div class="effect-actions">
-              <button class="button button-accent" id="apply-effect" type="button">Применить эффект <span aria-hidden="true">↗</span></button>
+              <button class="button button-accent" id="apply-effect" type="button">Применить stutter <span aria-hidden="true">↗</span></button>
               <button class="text-button" id="reset-effect" type="button">Сбросить эффект</button>
             </div>
           </aside>
@@ -167,11 +178,15 @@
           <div class="export-copy">
             <span class="export-icon" aria-hidden="true">↓</span>
             <div>
-              <strong>Готово к экспорту</strong>
+              <strong>Экспорт результата</strong>
               <span id="export-status">Выбран исходный audio</span>
             </div>
           </div>
-          <button class="button button-export" id="download-button" type="button">Скачать WAV <span aria-hidden="true">↓</span></button>
+          <div class="export-actions" aria-label="Формат файла">
+            <button class="button export-format-button" type="button" data-export-format="wav">WAV <span aria-hidden="true">↓</span></button>
+            <button class="button export-format-button" type="button" data-export-format="mp3">MP3 <span aria-hidden="true">↓</span></button>
+            <button class="button export-format-button" type="button" data-export-format="ogg">OGG <span aria-hidden="true">↓</span></button>
+          </div>
         </section>
 
         <div class="app-status" id="app-status" role="status" aria-live="polite">Локальная аудио-лаборатория готова</div>
@@ -183,6 +198,7 @@
       </footer>
     </div>
     <script src="audio-engine.js"></script>
+    <script src="audio-encoders.bundle.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

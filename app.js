@@ -21,8 +21,14 @@
     transportStatus: byId("transport-status"),
     currentTime: byId("current-time"),
     duration: byId("duration"),
-    regionStart: byId("region-start"),
-    regionEnd: byId("region-end"),
+    scopeAll: byId("scope-all"),
+    scopeCustom: byId("scope-custom"),
+    allSettings: byId("all-settings"),
+    customSettings: byId("custom-settings"),
+    allSpeed: byId("all-speed"),
+    regionList: byId("region-list"),
+    regionEmpty: byId("region-empty"),
+    addRegion: byId("add-region"),
     sliceRange: byId("slice-range"),
     sliceValue: byId("slice-value"),
     repeatsRange: byId("repeats-range"),
@@ -31,16 +37,19 @@
     applyEffect: byId("apply-effect"),
     resetEffect: byId("reset-effect"),
     exportStatus: byId("export-status"),
-    downloadButton: byId("download-button"),
+    exportButtons: Array.from(document.querySelectorAll("[data-export-format]")),
   };
 
   const state = {
     original: null,
     processed: null,
     mode: "original",
+    scope: "all",
     sourceName: "",
     sourceKind: "DEMO",
-    selection: { start: 0, end: 0 },
+    regions: [],
+    activeRegionId: null,
+    nextRegionId: 1,
     playhead: 0,
     playing: false,
     context: null,
@@ -51,13 +60,10 @@
     waveformPeaks: [],
     waveformCount: 0,
     drag: null,
+    exporting: false,
   };
 
-  const presets = {
-    classic: { slice: 120, repeats: 3, mode: "forward" },
-    chopped: { slice: 45, repeats: 5, mode: "alternate" },
-    reverse: { slice: 250, repeats: 2, mode: "reverse" },
-  };
+  const speedValues = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
 
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -94,9 +100,8 @@
 
   function updateTransport() {
     const audio = activeAudio();
-    const duration = durationOf(audio);
     ui.currentTime.textContent = formatTime(state.playhead);
-    ui.duration.textContent = formatTime(duration);
+    ui.duration.textContent = formatTime(durationOf(audio));
     ui.playLabel.textContent = state.playing ? "Pause" : "Play";
     ui.playButton.setAttribute("aria-label", state.playing ? "Пауза" : "Воспроизвести");
     ui.playButton.classList.toggle("is-playing", state.playing);
@@ -110,14 +115,19 @@
   function updateMode() {
     const hasProcessed = Boolean(state.processed);
     const isProcessed = state.mode === "processed" && hasProcessed;
+    const encodersReady = Boolean(window.StutterEncoders);
     ui.originalMode.classList.toggle("is-active", !isProcessed);
     ui.processedMode.classList.toggle("is-active", isProcessed);
     ui.originalMode.setAttribute("aria-pressed", String(!isProcessed));
     ui.processedMode.setAttribute("aria-pressed", String(isProcessed));
     ui.processedMode.disabled = !hasProcessed;
     ui.resetEffect.disabled = !hasProcessed;
+    ui.applyEffect.disabled = !state.original;
     ui.exportStatus.textContent = isProcessed ? "Версия со stutter-эффектом" : "Выбран исходный audio";
-    ui.downloadButton.disabled = !activeAudio();
+    ui.exportButtons.forEach((button) => {
+      const needsEncoder = button.dataset.exportFormat !== "wav";
+      button.disabled = !activeAudio() || state.exporting || (needsEncoder && !encodersReady);
+    });
   }
 
   function updateSourceInfo() {
@@ -128,19 +138,21 @@
       ui.duration.textContent = "00:00.000";
       return;
     }
-    const duration = durationOf(audio);
     const channels = audio.channels.length === 1 ? "Mono" : "Stereo";
     ui.sourceName.textContent = state.sourceName;
     ui.sourceName.title = state.sourceName;
-    ui.sourceMeta.textContent = `${formatTime(duration)} / ${(audio.sampleRate / 1000).toFixed(1)} kHz / ${channels}`;
+    ui.sourceMeta.textContent = `${formatTime(durationOf(audio))} / ${(audio.sampleRate / 1000).toFixed(1)} kHz / ${channels}`;
     ui.sourceKind.textContent = state.sourceKind;
-    ui.regionStart.max = duration.toFixed(2);
-    ui.regionEnd.max = duration.toFixed(2);
   }
 
-  function syncRegionInputs() {
-    ui.regionStart.value = state.selection.start.toFixed(2);
-    ui.regionEnd.value = state.selection.end.toFixed(2);
+  function updateScope() {
+    const all = state.scope === "all";
+    ui.scopeAll.classList.toggle("is-active", all);
+    ui.scopeCustom.classList.toggle("is-active", !all);
+    ui.scopeAll.setAttribute("aria-pressed", String(all));
+    ui.scopeCustom.setAttribute("aria-pressed", String(!all));
+    ui.allSettings.hidden = !all;
+    ui.customSettings.hidden = all;
   }
 
   function updateControlOutputs() {
@@ -148,12 +160,62 @@
     ui.repeatsValue.textContent = `${ui.repeatsRange.value}×`;
   }
 
+  function speedOptions(selected) {
+    return speedValues.map((value) => `<option value="${value}"${Number(selected) === value ? " selected" : ""}>${value}×</option>`).join("");
+  }
+
+  function regionById(id) {
+    return state.regions.find((region) => region.id === id);
+  }
+
+  function updateRegionSelection() {
+    ui.regionList.querySelectorAll(".region-row").forEach((row) => {
+      row.classList.toggle("is-active", Number(row.dataset.regionId) === state.activeRegionId);
+    });
+  }
+
+  function renderRegionList() {
+    ui.regionList.textContent = "";
+    const duration = durationOf(state.original);
+    state.regions.forEach((region, index) => {
+      const row = document.createElement("div");
+      row.className = "region-row";
+      row.dataset.regionId = String(region.id);
+      row.classList.toggle("is-active", region.id === state.activeRegionId);
+      row.innerHTML = `
+        <div class="region-row-top">
+          <button class="region-select" type="button" data-action="select">Фрагмент ${index + 1}</button>
+          <button class="region-remove" type="button" data-action="remove" aria-label="Удалить фрагмент"${state.regions.length === 1 ? " disabled" : ""}>×</button>
+        </div>
+        <div class="region-fields">
+          <label><span>start, sec</span><input data-field="start" type="number" min="0" step="0.001" inputmode="decimal" /></label>
+          <label><span>end, sec</span><input data-field="end" type="number" min="0" step="0.001" inputmode="decimal" /></label>
+          <label><span>speed</span><select data-field="speed">${speedOptions(region.speed)}</select></label>
+        </div>`;
+      row.querySelector("[data-field='start']").value = region.start.toFixed(3);
+      row.querySelector("[data-field='end']").value = region.end.toFixed(3);
+      row.querySelector("[data-field='start']").max = duration.toFixed(3);
+      row.querySelector("[data-field='end']").max = duration.toFixed(3);
+      ui.regionList.appendChild(row);
+    });
+    ui.regionEmpty.hidden = state.regions.length > 0;
+    ui.addRegion.disabled = !state.original;
+  }
+
   function updateAll() {
+    updateScope();
     updateSourceInfo();
     updateMode();
     updateTransport();
     updateControlOutputs();
+    renderRegionList();
     drawWaveform();
+  }
+
+  function makeRegion(start, end, speed = 1) {
+    const region = { id: state.nextRegionId, start, end, speed };
+    state.nextRegionId += 1;
+    return region;
   }
 
   function setSource(audio, name, kind) {
@@ -161,13 +223,15 @@
     state.original = audio;
     state.processed = null;
     state.mode = "original";
+    state.scope = "all";
     state.sourceName = name;
     state.sourceKind = kind;
+    state.regions = [];
+    state.activeRegionId = null;
+    state.nextRegionId = 1;
     state.playhead = 0;
-    state.selection = { start: 0, end: durationOf(audio) };
     state.waveformAudio = null;
     state.waveformPeaks = [];
-    syncRegionInputs();
     updateAll();
   }
 
@@ -175,21 +239,118 @@
     try {
       const audio = engine.createDemoAudio(44100, 8);
       setSource(audio, "neon_service_demo.wav", "DEMO");
-      setStatus("Демо готово. Настрой stutter или загрузи свой трек");
+      setStatus("Демо готово. Выбери весь файл или добавь таймкоды");
     } catch (error) {
       setStatus(`Не удалось создать демо: ${error.message}`, true);
     }
   }
 
+  function setScope(scope) {
+    if (scope === state.scope) return;
+    stopSource();
+    state.scope = scope;
+    state.mode = "original";
+    state.playhead = 0;
+    state.drag = null;
+    if (scope === "custom" && state.regions.length === 0 && state.original) {
+      const region = makeRegion(0, Math.min(1, durationOf(state.original)), 1);
+      state.regions.push(region);
+      state.activeRegionId = region.id;
+    }
+    updateAll();
+  }
+
+  function addRegion() {
+    if (!state.original) return;
+    const duration = durationOf(state.original);
+    const sorted = [...state.regions].sort((first, second) => first.start - second.start);
+    let cursor = 0;
+    let candidate = null;
+    for (const region of sorted) {
+      const start = clamp(Number(region.start) || 0, 0, duration);
+      const end = clamp(Number(region.end) || 0, 0, duration);
+      if (start - cursor >= 0.05) {
+        candidate = { start: cursor, end: Math.min(cursor + 1, start) };
+        break;
+      }
+      cursor = Math.max(cursor, end);
+    }
+    if (!candidate && duration - cursor >= 0.05) {
+      candidate = { start: cursor, end: Math.min(cursor + 1, duration) };
+    }
+    if (!candidate) {
+      setStatus("Нет свободного интервала. Укороти существующий таймкод", true);
+      return;
+    }
+    const region = makeRegion(candidate.start, candidate.end, 1);
+    state.regions.push(region);
+    state.regions.sort((first, second) => first.start - second.start);
+    state.activeRegionId = region.id;
+    renderRegionList();
+    drawWaveform();
+    setStatus("Таймкод добавлен. Укажи секунды и скорость");
+  }
+
+  function removeRegion(id) {
+    if (state.regions.length <= 1) {
+      setStatus("Должен остаться хотя бы один таймкод", true);
+      return;
+    }
+    state.regions = state.regions.filter((region) => region.id !== id);
+    state.activeRegionId = state.regions[0].id;
+    renderRegionList();
+    drawWaveform();
+  }
+
+  function readRegions() {
+    if (state.scope === "all") {
+      return [{ start: 0, end: durationOf(state.original), speed: Number(ui.allSpeed.value) }];
+    }
+    if (state.regions.length === 0) throw new Error("Добавь хотя бы один таймкод");
+    return state.regions.map((region) => ({
+      start: Number(region.start),
+      end: Number(region.end),
+      speed: Number(region.speed),
+    }));
+  }
+
   function ensureContext() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) {
-      throw new Error("Web Audio API не поддерживается этим браузером");
-    }
-    if (!state.context) {
-      state.context = new AudioContextClass();
-    }
+    if (!AudioContextClass) throw new Error("Web Audio API не поддерживается этим браузером");
+    if (!state.context) state.context = new AudioContextClass();
     return state.context;
+  }
+
+  function decodeAudio(context, data) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const success = (buffer) => {
+        if (settled) return;
+        settled = true;
+        resolve(buffer);
+      };
+      const failure = (error) => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      };
+      try {
+        const result = context.decodeAudioData(data, success, failure);
+        if (result && typeof result.then === "function") result.then(success, failure);
+      } catch (error) {
+        failure(error);
+      }
+    });
+  }
+
+  function readFileData(file) {
+    if (file.arrayBuffer) return file.arrayBuffer();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(file);
+    });
   }
 
   async function loadFile(file) {
@@ -197,14 +358,12 @@
     setStatus(`Декодируем ${file.name}...`);
     try {
       const context = ensureContext();
-      if (context.state === "suspended") {
-        await context.resume();
-      }
-      const data = await file.arrayBuffer();
-      const buffer = await context.decodeAudioData(data);
+      if (context.state === "suspended") await context.resume();
+      const data = await readFileData(file);
+      const buffer = await decodeAudio(context, data);
       const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index).slice());
       setSource({ sampleRate: buffer.sampleRate, channels }, file.name, "LOADED");
-      setStatus("Аудио загружено и готово к обработке");
+      setStatus("Аудио загружено. Выбери область стutter");
     } catch (error) {
       setStatus(`Не удалось открыть файл: ${error.message}`, true);
     } finally {
@@ -238,7 +397,10 @@
     const duration = durationOf(audio);
     if (state.playhead >= duration - 0.001) state.playhead = 0;
     const buffer = context.createBuffer(audio.channels.length, audio.channels[0].length, audio.sampleRate);
-    audio.channels.forEach((channel, index) => buffer.copyToChannel(channel, index));
+    audio.channels.forEach((channel, index) => {
+      if (buffer.copyToChannel) buffer.copyToChannel(channel, index);
+      else buffer.getChannelData(index).set(channel);
+    });
     const node = context.createBufferSource();
     node.buffer = buffer;
     node.connect(context.destination);
@@ -295,6 +457,7 @@
     stopSource();
     state.mode = mode;
     state.playhead = 0;
+    state.drag = null;
     updateAll();
   }
 
@@ -334,26 +497,31 @@
     context.beginPath();
     peaks.forEach((peak, index) => {
       const x = peaks.length === 1 ? 0 : (index / (peaks.length - 1)) * width;
-      const top = middle - peak[1] * amplitude;
-      const bottom = middle - peak[0] * amplitude;
-      context.moveTo(x, top);
-      context.lineTo(x, bottom);
+      context.moveTo(x, middle - peak[1] * amplitude);
+      context.lineTo(x, middle - peak[0] * amplitude);
     });
     context.stroke();
     context.globalAlpha = 1;
 
-    if (state.mode === "original" && state.selection.end > state.selection.start) {
-      const startX = (state.selection.start / duration) * width;
-      const endX = (state.selection.end / duration) * width;
-      context.fillStyle = "rgba(198, 243, 107, 0.13)";
-      context.fillRect(startX, 0, Math.max(1, endX - startX), height);
-      context.strokeStyle = "rgba(198, 243, 107, 0.65)";
-      context.beginPath();
-      context.moveTo(startX, 0);
-      context.lineTo(startX, height);
-      context.moveTo(endX, 0);
-      context.lineTo(endX, height);
-      context.stroke();
+    if (state.mode === "original") {
+      const regions = state.scope === "all" ? [{ start: 0, end: duration, id: null }] : state.regions;
+      regions.forEach((region) => {
+        const start = clamp(Number(region.start) || 0, 0, duration);
+        const end = clamp(Number(region.end) || 0, 0, duration);
+        if (end <= start) return;
+        const startX = (start / duration) * width;
+        const endX = (end / duration) * width;
+        const active = region.id === null || region.id === state.activeRegionId;
+        context.fillStyle = active ? "rgba(198, 243, 107, 0.16)" : "rgba(168, 149, 255, 0.10)";
+        context.fillRect(startX, 0, Math.max(1, endX - startX), height);
+        context.strokeStyle = active ? "rgba(198, 243, 107, 0.72)" : "rgba(168, 149, 255, 0.45)";
+        context.beginPath();
+        context.moveTo(startX, 0);
+        context.lineTo(startX, height);
+        context.moveTo(endX, 0);
+        context.lineTo(endX, height);
+        context.stroke();
+      });
     }
 
     const playheadX = clamp(state.playhead / duration, 0, 1) * width;
@@ -371,30 +539,13 @@
     return ratio * durationOf(activeAudio());
   }
 
-  function readRegionInputs(showError = true) {
-    if (!state.original) return null;
-    const duration = durationOf(state.original);
-    const start = Number(ui.regionStart.value);
-    const end = Number(ui.regionEnd.value);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > duration || end <= start) {
-      if (showError) setStatus("Проверь область: end должен быть больше start и не выходить за длительность", true);
-      syncRegionInputs();
-      return null;
-    }
-    state.selection = { start, end };
-    return state.selection;
-  }
-
   function applyEffect() {
     if (!state.original) return;
-    const region = readRegionInputs();
-    if (!region) return;
     stopSource();
     state.playhead = 0;
     try {
       state.processed = engine.applyStutter(state.original, {
-        start: region.start,
-        end: region.end,
+        regions: readRegions(),
         slice: Number(ui.sliceRange.value) / 1000,
         repeats: Number(ui.repeatsRange.value),
         mode: ui.modeSelect.value,
@@ -402,9 +553,9 @@
       state.mode = "processed";
       state.waveformAudio = null;
       updateAll();
-      setStatus("Stutter применён. Послушай версию с эффектом или экспортируй WAV");
+      setStatus("Stutter применён. Можно сравнить версии или экспортировать результат");
     } catch (error) {
-      setStatus(`Не удалось применить эффект: ${error.message}`, true);
+      setStatus(`Проверь таймкоды: ${error.message}`, true);
     }
   }
 
@@ -414,44 +565,57 @@
     state.processed = null;
     state.mode = "original";
     state.playhead = 0;
-    state.selection = { start: 0, end: durationOf(state.original) };
     state.waveformAudio = null;
-    syncRegionInputs();
     updateAll();
     setStatus("Эффект сброшен, исходник восстановлен");
   }
 
-  function applyPreset(name) {
-    const preset = presets[name];
-    if (!preset) return;
-    ui.sliceRange.value = preset.slice;
-    ui.repeatsRange.value = preset.repeats;
-    ui.modeSelect.value = preset.mode;
-    document.querySelectorAll(".preset-button").forEach((button) => {
-      button.classList.toggle("is-active", button.dataset.preset === name);
-    });
-    updateControlOutputs();
-    setStatus(`Пресет «${name}» задан. Нажми «Применить эффект»`);
-  }
-
-  function downloadWav() {
+  async function exportAudio(format) {
     const audio = activeAudio();
-    if (!audio) return;
+    if (!audio || state.exporting) return;
+    state.exporting = true;
+    updateMode();
+    setStatus(`Кодируем ${format.toUpperCase()}... Это может занять несколько секунд`);
     try {
-      const wav = engine.encodeWav(audio);
-      const blob = new Blob([wav], { type: "audio/wav" });
+      let data;
+      let mime;
+      if (format === "wav") {
+        data = engine.encodeWav(audio);
+        mime = "audio/wav";
+      } else {
+        const encoders = window.StutterEncoders;
+        if (!encoders) throw new Error("Encoder не загрузился");
+        data = format === "mp3" ? await encoders.encodeMp3(audio) : await encoders.encodeOgg(audio);
+        mime = format === "mp3" ? "audio/mpeg" : "audio/ogg";
+      }
+      const blob = new Blob([data], { type: mime });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `stutterz-${state.mode === "processed" ? "glitch" : "original"}.wav`;
+      link.download = `stutterz-${state.mode === "processed" ? "glitch" : "original"}.${format}`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setStatus("WAV-файл подготовлен к скачиванию");
+      setStatus(`${format.toUpperCase()}-файл готов к скачиванию`);
     } catch (error) {
-      setStatus(`Не удалось экспортировать audio: ${error.message}`, true);
+      setStatus(`Не удалось экспортировать ${format.toUpperCase()}: ${error.message}`, true);
+    } finally {
+      state.exporting = false;
+      updateMode();
     }
+  }
+
+  function updateRegionField(event) {
+    const field = event.target.dataset.field;
+    const row = event.target.closest(".region-row");
+    if (!field || !row) return;
+    const region = regionById(Number(row.dataset.regionId));
+    if (!region) return;
+    region[field] = Number(event.target.value);
+    state.activeRegionId = region.id;
+    updateRegionSelection();
+    drawWaveform();
   }
 
   function bindEvents() {
@@ -463,48 +627,67 @@
     ui.rewindButton.addEventListener("click", () => seek(0));
     ui.originalMode.addEventListener("click", () => setMode("original"));
     ui.processedMode.addEventListener("click", () => setMode("processed"));
+    ui.scopeAll.addEventListener("click", () => setScope("all"));
+    ui.scopeCustom.addEventListener("click", () => setScope("custom"));
+    ui.addRegion.addEventListener("click", addRegion);
     ui.applyEffect.addEventListener("click", applyEffect);
     ui.resetEffect.addEventListener("click", resetEffect);
-    ui.downloadButton.addEventListener("click", downloadWav);
     ui.sliceRange.addEventListener("input", updateControlOutputs);
     ui.repeatsRange.addEventListener("input", updateControlOutputs);
-    ui.regionStart.addEventListener("change", () => readRegionInputs());
-    ui.regionEnd.addEventListener("change", () => readRegionInputs());
-    document.querySelectorAll(".preset-button").forEach((button) => {
-      button.addEventListener("click", () => applyPreset(button.dataset.preset));
+    ui.exportButtons.forEach((button) => button.addEventListener("click", () => exportAudio(button.dataset.exportFormat)));
+
+    ui.regionList.addEventListener("click", (event) => {
+      const row = event.target.closest(".region-row");
+      if (!row) return;
+      const id = Number(row.dataset.regionId);
+      if (event.target.closest("[data-action='remove']")) {
+        removeRegion(id);
+        return;
+      }
+      state.activeRegionId = id;
+      updateRegionSelection();
+      drawWaveform();
     });
+    ui.regionList.addEventListener("input", updateRegionField);
+    ui.regionList.addEventListener("change", updateRegionField);
 
     ui.waveform.addEventListener("pointerdown", (event) => {
-      if (state.mode !== "original" || !state.original || event.button !== 0) return;
-      state.drag = { anchor: waveformTime(event), pointerId: event.pointerId, moved: false };
-      ui.waveform.setPointerCapture(event.pointerId);
+      if (state.scope !== "custom" || state.mode !== "original" || !state.original || event.button !== 0) return;
+      state.drag = { anchor: waveformTime(event), pointerId: event.pointerId, moved: false, regionId: state.activeRegionId };
+      if (ui.waveform.setPointerCapture) ui.waveform.setPointerCapture(event.pointerId);
     });
     ui.waveform.addEventListener("pointermove", (event) => {
       if (!state.drag || state.drag.pointerId !== event.pointerId) return;
       const time = waveformTime(event);
       if (Math.abs(time - state.drag.anchor) < 0.015) return;
       state.drag.moved = true;
-      state.selection = {
-        start: Math.min(state.drag.anchor, time),
-        end: Math.max(state.drag.anchor, time),
-      };
-      syncRegionInputs();
+      const start = Math.min(state.drag.anchor, time);
+      const end = Math.max(state.drag.anchor, time);
+      const duration = durationOf(state.original);
+      let region = regionById(state.drag.regionId);
+      if (!region) {
+        region = makeRegion(start, Math.min(duration, Math.max(end, start + 0.03)), 1);
+        state.regions.push(region);
+        state.drag.regionId = region.id;
+        renderRegionList();
+      }
+      region.start = start;
+      region.end = Math.min(duration, Math.max(end, start + 0.03));
+      if (region.end <= region.start) region.start = Math.max(0, region.end - 0.03);
+      state.activeRegionId = region.id;
       drawWaveform();
     });
     ui.waveform.addEventListener("pointerup", (event) => {
       if (!state.drag || state.drag.pointerId !== event.pointerId) return;
       const time = waveformTime(event);
-      if (!state.drag.moved) {
-        seek(time);
-      } else if (state.selection.end - state.selection.start < 0.03) {
-        state.selection = { start: 0, end: durationOf(state.original) };
-        syncRegionInputs();
-      }
+      if (!state.drag.moved) seek(time);
+      else renderRegionList();
       state.drag = null;
       drawWaveform();
     });
     ui.waveform.addEventListener("pointercancel", () => {
       state.drag = null;
+      renderRegionList();
     });
     window.addEventListener("resize", drawWaveform);
   }
