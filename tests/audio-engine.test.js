@@ -95,6 +95,14 @@ test("rejects overlapping timecodes", () => {
   }), /overlap/);
 });
 
+test("bitcrusher quantizes and holds samples without changing duration", () => {
+  const input = makeAudio([0, 1, -1, 0.5, -0.5, 0.25, 0.75, -0.75]);
+  const result = engine.applyBitcrusher(input, { bits: 2, downsample: 2 });
+  assert.deepEqual(values(result), [0, 0, -1, -1, -0.5, -0.5, 1, 1]);
+  assert.equal(result.channels[0].length, input.channels[0].length);
+  assert.deepEqual(values(input), [0, 1, -1, 0.5, -0.5, 0.25, 0.75, -0.75]);
+});
+
 test("clones audio without sharing channel memory", () => {
   const input = makeAudio([0, 0.25, -0.25]);
   const clone = engine.cloneAudio(input);

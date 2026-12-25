@@ -195,6 +195,27 @@
     return { sampleRate: audio.sampleRate, channels: outputChannels };
   }
 
+  function applyBitcrusher(audio, options) {
+    assertAudio(audio);
+    const settings = options || {};
+    const bits = clamp(Math.floor(numberOr(settings.bits, 8)), 2, 16);
+    const downsample = clamp(Math.floor(numberOr(settings.downsample, 4)), 1, 64);
+    const negativeScale = 2 ** (bits - 1);
+    const positiveScale = negativeScale - 1;
+    const channels = audio.channels.map((channel) => {
+      const output = new Float32Array(channel.length);
+      for (let index = 0; index < channel.length; index += 1) {
+        const sourceIndex = Math.min(channel.length - 1, Math.floor(index / downsample) * downsample);
+        const sample = clamp(channel[sourceIndex], -1, 1);
+        const scaled = sample < 0 ? sample * negativeScale : sample * positiveScale;
+        const quantized = Math.round(scaled);
+        output[index] = quantized < 0 ? quantized / negativeScale : quantized / positiveScale;
+      }
+      return output;
+    });
+    return { sampleRate: audio.sampleRate, channels };
+  }
+
   function getWaveformPeaks(audio, requestedCount) {
     assertAudio(audio);
     const count = Math.max(1, Math.floor(Number(requestedCount) || 1000));
@@ -259,6 +280,7 @@
   }
 
   return {
+    applyBitcrusher,
     applyStutter,
     cloneAudio,
     createDemoAudio,

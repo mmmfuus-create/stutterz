@@ -700,6 +700,89 @@ input[type="range"]::-moz-range-thumb {
   color: var(--violet);
 }
 
+.bitcrusher-panel {
+  margin-top: 23px;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(11, 13, 18, 0.35);
+}
+
+.bitcrusher-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bitcrusher-header strong {
+  display: block;
+  font-size: 12px;
+}
+
+.bitcrusher-header span {
+  display: block;
+  margin-top: 4px;
+  color: var(--subtle);
+  font-size: 9px;
+}
+
+.switch-label {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.switch-label input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.bitcrusher-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.bitcrusher-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.bitcrusher-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  outline: none;
+  background: rgba(11, 13, 18, 0.65);
+  color: var(--text);
+  font-size: 11px;
+}
+
+.bitcrusher-fields select:focus {
+  border-color: var(--accent);
+}
+
+.bitcrusher-note {
+  margin: 10px 0 0;
+  color: var(--subtle);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
 .effect-actions {
   display: grid;
   gap: 10px;
@@ -1110,7 +1193,7 @@ input[type="range"]::-moz-range-thumb {
   }
 
   .controls-panel > .effect-actions {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
     align-items: center;
   }
 }
@@ -1322,9 +1405,14 @@ input[type="range"]::-moz-range-thumb {
   .region-fields input,
   .region-fields select,
   .input-with-label input,
-  .select-wrap select {
+  .select-wrap select,
+  .bitcrusher-fields select {
     min-height: 48px;
     font-size: 16px;
+  }
+
+  .switch-label {
+    min-height: 44px;
   }
 
   .region-remove {
@@ -1366,7 +1454,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (max-width: 520px) {
-  .export-format-settings {
+  .export-format-settings,
+  .bitcrusher-fields {
     grid-template-columns: 1fr;
   }
 }
@@ -1533,8 +1622,24 @@ input[type="range"]::-moz-range-thumb {
               </div>
             </div>
 
+            <div class="bitcrusher-panel">
+              <div class="bitcrusher-header">
+                <div>
+                  <strong>Bitcrusher</strong>
+                  <span>Квантование + даунсэмплинг</span>
+                </div>
+                <label class="switch-label" for="bitcrusher-enabled"><input id="bitcrusher-enabled" type="checkbox" /><span>Вкл</span></label>
+              </div>
+              <div class="bitcrusher-fields">
+                <label for="bitcrusher-bits"><span>Разрядность</span><select id="bitcrusher-bits"><option value="2">2 bit</option><option value="4">4 bit</option><option value="8" selected>8 bit</option><option value="16">16 bit</option></select></label>
+                <label for="bitcrusher-downsample"><span>Даунсэмплинг</span><select id="bitcrusher-downsample"><option value="1">1×</option><option value="2">2×</option><option value="4" selected>4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option><option value="64">64×</option></select></label>
+              </div>
+              <p class="bitcrusher-note">Можно включить после stutter или применить отдельно.</p>
+            </div>
+
             <div class="effect-actions">
-              <button class="button button-accent" id="apply-effect" type="button">Применить stutter <span aria-hidden="true">↗</span></button>
+              <button class="button button-accent" id="apply-effect" type="button">Применить эффекты <span aria-hidden="true">↗</span></button>
+              <button class="button button-secondary" id="apply-bitcrusher" type="button">Только bitcrusher</button>
               <button class="text-button" id="reset-effect" type="button">Сбросить эффект</button>
             </div>
           </aside>
@@ -1775,6 +1880,27 @@ input[type="range"]::-moz-range-thumb {
     return { sampleRate: audio.sampleRate, channels: outputChannels };
   }
 
+  function applyBitcrusher(audio, options) {
+    assertAudio(audio);
+    const settings = options || {};
+    const bits = clamp(Math.floor(numberOr(settings.bits, 8)), 2, 16);
+    const downsample = clamp(Math.floor(numberOr(settings.downsample, 4)), 1, 64);
+    const negativeScale = 2 ** (bits - 1);
+    const positiveScale = negativeScale - 1;
+    const channels = audio.channels.map((channel) => {
+      const output = new Float32Array(channel.length);
+      for (let index = 0; index < channel.length; index += 1) {
+        const sourceIndex = Math.min(channel.length - 1, Math.floor(index / downsample) * downsample);
+        const sample = clamp(channel[sourceIndex], -1, 1);
+        const scaled = sample < 0 ? sample * negativeScale : sample * positiveScale;
+        const quantized = Math.round(scaled);
+        output[index] = quantized < 0 ? quantized / negativeScale : quantized / positiveScale;
+      }
+      return output;
+    });
+    return { sampleRate: audio.sampleRate, channels };
+  }
+
   function getWaveformPeaks(audio, requestedCount) {
     assertAudio(audio);
     const count = Math.max(1, Math.floor(Number(requestedCount) || 1000));
@@ -1839,6 +1965,7 @@ input[type="range"]::-moz-range-thumb {
   }
 
   return {
+    applyBitcrusher,
     applyStutter,
     cloneAudio,
     createDemoAudio,
@@ -1889,7 +2016,11 @@ input[type="range"]::-moz-range-thumb {
     repeatsRange: byId("repeats-range"),
     repeatsValue: byId("repeats-value"),
     modeSelect: byId("mode-select"),
+    bitcrusherEnabled: byId("bitcrusher-enabled"),
+    bitcrusherBits: byId("bitcrusher-bits"),
+    bitcrusherDownsample: byId("bitcrusher-downsample"),
     applyEffect: byId("apply-effect"),
+    applyBitcrusher: byId("apply-bitcrusher"),
     resetEffect: byId("reset-effect"),
     exportStatus: byId("export-status"),
     mp3BitDepth: byId("mp3-bit-depth"),
@@ -1989,6 +2120,7 @@ input[type="range"]::-moz-range-thumb {
       const needsEncoder = button.dataset.exportFormat !== "wav";
       button.disabled = !activeAudio() || state.exporting || (needsEncoder && !encodersReady);
     });
+    updateBitcrusherSettings();
   }
 
   function updateSourceInfo() {
@@ -2022,6 +2154,21 @@ input[type="range"]::-moz-range-thumb {
   function updateControlOutputs() {
     ui.sliceValue.textContent = `${ui.sliceRange.value} ms`;
     ui.repeatsValue.textContent = `${ui.repeatsRange.value}×`;
+  }
+
+  function bitcrusherOptions() {
+    return {
+      bits: Number(ui.bitcrusherBits.value),
+      downsample: Number(ui.bitcrusherDownsample.value),
+    };
+  }
+
+  function updateBitcrusherSettings() {
+    ui.bitcrusherEnabled.disabled = !state.original;
+    const disabled = !state.original || !ui.bitcrusherEnabled.checked;
+    ui.bitcrusherBits.disabled = disabled;
+    ui.bitcrusherDownsample.disabled = disabled;
+    ui.applyBitcrusher.disabled = !state.original;
   }
 
   function speedOptions(selected) {
@@ -2432,18 +2579,37 @@ input[type="range"]::-moz-range-thumb {
     stopSource();
     state.playhead = 0;
     try {
-      state.processed = engine.applyStutter(state.original, {
+      let result = engine.applyStutter(state.original, {
         regions: readRegions(),
         slice: Number(ui.sliceRange.value) / 1000,
         repeats: Number(ui.repeatsRange.value),
         mode: ui.modeSelect.value,
       });
+      if (ui.bitcrusherEnabled.checked) {
+        result = engine.applyBitcrusher(result, bitcrusherOptions());
+      }
+      state.processed = result;
       state.mode = "processed";
       state.waveformAudio = null;
       updateAll();
-      setStatus("Stutter применён. Можно сравнить версии или экспортировать результат");
+      setStatus(ui.bitcrusherEnabled.checked ? "Stutter + bitcrusher применены. Можно экспортировать результат" : "Stutter применён. Можно сравнить версии или экспортировать результат");
     } catch (error) {
       setStatus(`Проверь таймкоды: ${error.message}`, true);
+    }
+  }
+
+  function applyBitcrusherOnly() {
+    if (!state.original) return;
+    stopSource();
+    state.playhead = 0;
+    try {
+      state.processed = engine.applyBitcrusher(state.original, bitcrusherOptions());
+      state.mode = "processed";
+      state.waveformAudio = null;
+      updateAll();
+      setStatus("Bitcrusher применён к исходному audio. Можно экспортировать результат");
+    } catch (error) {
+      setStatus(`Не удалось применить bitcrusher: ${error.message}`, true);
     }
   }
 
@@ -2535,6 +2701,8 @@ input[type="range"]::-moz-range-thumb {
     ui.scopeCustom.addEventListener("click", () => setScope("custom"));
     ui.addRegion.addEventListener("click", addRegion);
     ui.applyEffect.addEventListener("click", applyEffect);
+    ui.applyBitcrusher.addEventListener("click", applyBitcrusherOnly);
+    ui.bitcrusherEnabled.addEventListener("change", updateBitcrusherSettings);
     ui.resetEffect.addEventListener("click", resetEffect);
     ui.sliceRange.addEventListener("input", updateControlOutputs);
     ui.repeatsRange.addEventListener("input", updateControlOutputs);

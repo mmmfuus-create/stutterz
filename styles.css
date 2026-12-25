@@ -692,6 +692,89 @@ input[type="range"]::-moz-range-thumb {
   color: var(--violet);
 }
 
+.bitcrusher-panel {
+  margin-top: 23px;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(11, 13, 18, 0.35);
+}
+
+.bitcrusher-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bitcrusher-header strong {
+  display: block;
+  font-size: 12px;
+}
+
+.bitcrusher-header span {
+  display: block;
+  margin-top: 4px;
+  color: var(--subtle);
+  font-size: 9px;
+}
+
+.switch-label {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.switch-label input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.bitcrusher-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.bitcrusher-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.bitcrusher-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  outline: none;
+  background: rgba(11, 13, 18, 0.65);
+  color: var(--text);
+  font-size: 11px;
+}
+
+.bitcrusher-fields select:focus {
+  border-color: var(--accent);
+}
+
+.bitcrusher-note {
+  margin: 10px 0 0;
+  color: var(--subtle);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
 .effect-actions {
   display: grid;
   gap: 10px;
@@ -1102,7 +1185,7 @@ input[type="range"]::-moz-range-thumb {
   }
 
   .controls-panel > .effect-actions {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
     align-items: center;
   }
 }
@@ -1314,9 +1397,14 @@ input[type="range"]::-moz-range-thumb {
   .region-fields input,
   .region-fields select,
   .input-with-label input,
-  .select-wrap select {
+  .select-wrap select,
+  .bitcrusher-fields select {
     min-height: 48px;
     font-size: 16px;
+  }
+
+  .switch-label {
+    min-height: 44px;
   }
 
   .region-remove {
@@ -1358,7 +1446,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (max-width: 520px) {
-  .export-format-settings {
+  .export-format-settings,
+  .bitcrusher-fields {
     grid-template-columns: 1fr;
   }
 }

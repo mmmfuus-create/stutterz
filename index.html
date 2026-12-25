@@ -169,8 +169,24 @@
               </div>
             </div>
 
+            <div class="bitcrusher-panel">
+              <div class="bitcrusher-header">
+                <div>
+                  <strong>Bitcrusher</strong>
+                  <span>Квантование + даунсэмплинг</span>
+                </div>
+                <label class="switch-label" for="bitcrusher-enabled"><input id="bitcrusher-enabled" type="checkbox" /><span>Вкл</span></label>
+              </div>
+              <div class="bitcrusher-fields">
+                <label for="bitcrusher-bits"><span>Разрядность</span><select id="bitcrusher-bits"><option value="2">2 bit</option><option value="4">4 bit</option><option value="8" selected>8 bit</option><option value="16">16 bit</option></select></label>
+                <label for="bitcrusher-downsample"><span>Даунсэмплинг</span><select id="bitcrusher-downsample"><option value="1">1×</option><option value="2">2×</option><option value="4" selected>4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option><option value="64">64×</option></select></label>
+              </div>
+              <p class="bitcrusher-note">Можно включить после stutter или применить отдельно.</p>
+            </div>
+
             <div class="effect-actions">
-              <button class="button button-accent" id="apply-effect" type="button">Применить stutter <span aria-hidden="true">↗</span></button>
+              <button class="button button-accent" id="apply-effect" type="button">Применить эффекты <span aria-hidden="true">↗</span></button>
+              <button class="button button-secondary" id="apply-bitcrusher" type="button">Только bitcrusher</button>
               <button class="text-button" id="reset-effect" type="button">Сбросить эффект</button>
             </div>
           </aside>

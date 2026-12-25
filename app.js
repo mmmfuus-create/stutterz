@@ -37,7 +37,11 @@
     repeatsRange: byId("repeats-range"),
     repeatsValue: byId("repeats-value"),
     modeSelect: byId("mode-select"),
+    bitcrusherEnabled: byId("bitcrusher-enabled"),
+    bitcrusherBits: byId("bitcrusher-bits"),
+    bitcrusherDownsample: byId("bitcrusher-downsample"),
     applyEffect: byId("apply-effect"),
+    applyBitcrusher: byId("apply-bitcrusher"),
     resetEffect: byId("reset-effect"),
     exportStatus: byId("export-status"),
     mp3BitDepth: byId("mp3-bit-depth"),
@@ -137,6 +141,7 @@
       const needsEncoder = button.dataset.exportFormat !== "wav";
       button.disabled = !activeAudio() || state.exporting || (needsEncoder && !encodersReady);
     });
+    updateBitcrusherSettings();
   }
 
   function updateSourceInfo() {
@@ -170,6 +175,21 @@
   function updateControlOutputs() {
     ui.sliceValue.textContent = `${ui.sliceRange.value} ms`;
     ui.repeatsValue.textContent = `${ui.repeatsRange.value}×`;
+  }
+
+  function bitcrusherOptions() {
+    return {
+      bits: Number(ui.bitcrusherBits.value),
+      downsample: Number(ui.bitcrusherDownsample.value),
+    };
+  }
+
+  function updateBitcrusherSettings() {
+    ui.bitcrusherEnabled.disabled = !state.original;
+    const disabled = !state.original || !ui.bitcrusherEnabled.checked;
+    ui.bitcrusherBits.disabled = disabled;
+    ui.bitcrusherDownsample.disabled = disabled;
+    ui.applyBitcrusher.disabled = !state.original;
   }
 
   function speedOptions(selected) {
@@ -580,18 +600,37 @@
     stopSource();
     state.playhead = 0;
     try {
-      state.processed = engine.applyStutter(state.original, {
+      let result = engine.applyStutter(state.original, {
         regions: readRegions(),
         slice: Number(ui.sliceRange.value) / 1000,
         repeats: Number(ui.repeatsRange.value),
         mode: ui.modeSelect.value,
       });
+      if (ui.bitcrusherEnabled.checked) {
+        result = engine.applyBitcrusher(result, bitcrusherOptions());
+      }
+      state.processed = result;
       state.mode = "processed";
       state.waveformAudio = null;
       updateAll();
-      setStatus("Stutter применён. Можно сравнить версии или экспортировать результат");
+      setStatus(ui.bitcrusherEnabled.checked ? "Stutter + bitcrusher применены. Можно экспортировать результат" : "Stutter применён. Можно сравнить версии или экспортировать результат");
     } catch (error) {
       setStatus(`Проверь таймкоды: ${error.message}`, true);
+    }
+  }
+
+  function applyBitcrusherOnly() {
+    if (!state.original) return;
+    stopSource();
+    state.playhead = 0;
+    try {
+      state.processed = engine.applyBitcrusher(state.original, bitcrusherOptions());
+      state.mode = "processed";
+      state.waveformAudio = null;
+      updateAll();
+      setStatus("Bitcrusher применён к исходному audio. Можно экспортировать результат");
+    } catch (error) {
+      setStatus(`Не удалось применить bitcrusher: ${error.message}`, true);
     }
   }
 
@@ -683,6 +722,8 @@
     ui.scopeCustom.addEventListener("click", () => setScope("custom"));
     ui.addRegion.addEventListener("click", addRegion);
     ui.applyEffect.addEventListener("click", applyEffect);
+    ui.applyBitcrusher.addEventListener("click", applyBitcrusherOnly);
+    ui.bitcrusherEnabled.addEventListener("change", updateBitcrusherSettings);
     ui.resetEffect.addEventListener("click", resetEffect);
     ui.sliceRange.addEventListener("input", updateControlOutputs);
     ui.repeatsRange.addEventListener("input", updateControlOutputs);
